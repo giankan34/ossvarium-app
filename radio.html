@@ -673,6 +673,256 @@
             }
         }
 
+    
+        /* FLOATING / STICKY MINI-PLAYER DOCK */
+        .floating-radio-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 9999;
+            background: rgba(12, 5, 5, 0.96);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-top: 2px solid var(--blood-red);
+            box-shadow: 0 -6px 25px rgba(0, 0, 0, 0.85), 0 0 18px rgba(138, 43, 43, 0.3);
+            padding: 10px 18px;
+            padding-bottom: max(10px, env(safe-area-inset-bottom));
+            transform: translateY(115%);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.32s ease;
+        }
+
+        .floating-radio-bar.visible {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .floating-progress-rail {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+        }
+
+        .floating-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #8a2b2b, #ff4444);
+            box-shadow: 0 0 6px rgba(255, 68, 68, 0.6);
+            transition: width 0.1s linear;
+        }
+
+        .floating-bar-inner {
+            max-width: 900px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+        }
+
+        .floating-track-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+            flex: 1;
+            cursor: pointer;
+        }
+
+        .floating-cover-wrap {
+            position: relative;
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid var(--blood-red);
+            background: #000;
+        }
+
+        .floating-cover {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .floating-onair-dot {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 7px;
+            height: 7px;
+            background: #ff3333;
+            border-radius: 50%;
+            box-shadow: 0 0 6px #ff3333;
+            opacity: 0.8;
+        }
+
+        .floating-onair-dot.pulsing {
+            animation: pulse-dot 1.2s infinite;
+        }
+
+        .floating-text {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .floating-title {
+            font-family: 'Cinzel', serif;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: 0.5px;
+        }
+
+        .floating-artist {
+            font-size: 0.76rem;
+            color: #c5a059;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-family: 'Cinzel', serif;
+        }
+
+        .floating-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .floating-btn {
+            background: #140808;
+            border: 1px solid rgba(138, 43, 43, 0.6);
+            color: #e8d8ce;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .floating-btn:hover {
+            border-color: var(--glowing-red);
+            color: #fff;
+            background: #240c0c;
+            box-shadow: 0 0 8px rgba(226, 58, 58, 0.4);
+        }
+
+        .floating-btn.floating-play-btn {
+            background: var(--blood-red);
+            border-color: var(--glowing-red);
+            color: #fff;
+            padding: 7px 15px;
+            font-size: 0.95rem;
+            box-shadow: 0 0 10px rgba(226, 58, 58, 0.35);
+        }
+
+        .floating-btn.floating-play-btn:hover {
+            background: var(--glowing-red);
+            box-shadow: 0 0 14px rgba(226, 58, 58, 0.6);
+        }
+
+        .floating-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .floating-buy-link {
+            text-decoration: none;
+            background: rgba(179, 57, 57, 0.25);
+            border: 1px solid #b33939;
+            color: #ff9e9e;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-family: 'Cinzel', serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .floating-buy-link:hover {
+            background: rgba(226, 58, 58, 0.4);
+            border-color: #ff5555;
+            color: #fff;
+            box-shadow: 0 0 10px rgba(255, 85, 85, 0.4);
+        }
+
+        .floating-dismiss-btn {
+            background: transparent;
+            border: none;
+            color: #888;
+            font-size: 1.1rem;
+            line-height: 1;
+            padding: 4px 6px;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .floating-dismiss-btn:hover {
+            color: #ff5555;
+        }
+
+        @media (max-width: 600px) {
+            .floating-radio-bar {
+                padding: 8px 12px;
+                padding-bottom: max(8px, env(safe-area-inset-bottom));
+            }
+            .floating-cover-wrap {
+                width: 36px;
+                height: 36px;
+            }
+            .floating-title {
+                font-size: 0.82rem;
+            }
+            .floating-artist {
+                font-size: 0.7rem;
+            }
+            .floating-btn {
+                padding: 5px 8px;
+                font-size: 0.78rem;
+            }
+            .floating-btn.floating-play-btn {
+                padding: 6px 11px;
+                font-size: 0.85rem;
+            }
+            .floating-buy-link {
+                padding: 5px 8px;
+                font-size: 0.72rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .floating-buy-link {
+                display: none !important;
+            }
+        }
+
     </style>
 
 <!-- Vercel Web Analytics -->
@@ -933,6 +1183,8 @@
                 const totText = document.getElementById("radioTotalTime");
 
                 if (fill && duration > 0) fill.style.width = `${(current / duration) * 100}%`;
+                const fFill = document.getElementById("floatingProgressFill");
+                if (fFill && duration > 0) fFill.style.width = `${(current / duration) * 100}%`;
                 if (curText) curText.textContent = formatTime(current);
                 if (totText) totText.textContent = formatTime(duration);
             });
@@ -943,6 +1195,11 @@
                 const stat = document.getElementById("radioStatus");
                 if (btn) btn.innerHTML = "❚❚ PAUSE";
                 if (stat) stat.textContent = "🔊 TRANSMITTING LIVE // 66.6 MHz";
+                const fPlay = document.getElementById("floatingPlayBtn");
+                const fDot = document.getElementById("floatingOnAirDot");
+                if (fPlay) fPlay.innerHTML = "❚❚";
+                if (fDot) fDot.classList.add("pulsing");
+                checkFloatingBarVisibility();
                 if ('mediaSession' in navigator) navigator.mediaSession.playbackState = "playing";
             });
 
@@ -952,6 +1209,10 @@
                 const stat = document.getElementById("radioStatus");
                 if (btn) btn.innerHTML = "▶ TUNE IN";
                 if (stat) stat.textContent = "SIGNAL PAUSED";
+                const fPlay = document.getElementById("floatingPlayBtn");
+                const fDot = document.getElementById("floatingOnAirDot");
+                if (fPlay) fPlay.innerHTML = "▶";
+                if (fDot) fDot.classList.remove("pulsing");
                 if ('mediaSession' in navigator) navigator.mediaSession.playbackState = "paused";
             });
 
@@ -1159,6 +1420,29 @@
         }
 
         updateMediaSession(track);
+
+        // Sync Floating Mini-Player bar
+        const fTitle = document.getElementById("floatingTrackTitle");
+        const fArtist = document.getElementById("floatingArtistName");
+        const fCover = document.getElementById("floatingCover");
+        const fBuy = document.getElementById("floatingBuyLink");
+
+        if (fTitle) fTitle.textContent = track.title;
+        if (fArtist) fArtist.textContent = track.artist;
+        if (fCover && track.cover) fCover.src = track.cover;
+        if (fBuy) {
+            if (track.relicId) {
+                const price = Number(track.supportPi || 0);
+                fBuy.innerHTML = `⚡ BUY${price > 0 ? ` · ${price}π` : ''}`;
+                fBuy.href = `release.html?id=${encodeURIComponent(track.relicId)}&track=${encodeURIComponent(track.title)}&action=buy`;
+                fBuy.style.display = "inline-flex";
+            } else {
+                fBuy.style.display = "none";
+            }
+        }
+        floatingDismissed = false;
+        checkFloatingBarVisibility();
+
 
                 const buyTrackLink = document.getElementById("radioBuyTrackLink");
         if (buyTrackLink) {
@@ -1412,8 +1696,76 @@
     }
 
     // Launch on page load
+    
+    // ------------------------------------------
+    // FLOATING MINI-PLAYER HELPERS
+    // ------------------------------------------
+    let floatingDismissed = false;
+
+    function scrollToRadioConsole() {
+        const consoleEl = document.querySelector(".radio-console");
+        if (consoleEl) {
+            consoleEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }
+
+    function dismissFloatingBar() {
+        floatingDismissed = true;
+        const bar = document.getElementById("floatingRadioBar");
+        if (bar) bar.classList.remove("visible");
+    }
+
+    function checkFloatingBarVisibility() {
+        const bar = document.getElementById("floatingRadioBar");
+        const consoleEl = document.querySelector(".radio-console");
+        if (!bar || !consoleEl) return;
+        if (floatingDismissed) return;
+
+        const controls = document.querySelector(".main-btn-group") || consoleEl;
+        const rect = controls.getBoundingClientRect();
+        // Show when the main controls have scrolled off the top of the viewport
+        const isPastControls = rect.bottom < 60;
+
+        if (isPastControls) {
+            bar.classList.add("visible");
+        } else {
+            bar.classList.remove("visible");
+        }
+    }
+
+    window.addEventListener("scroll", checkFloatingBarVisibility, { passive: true });
+
     window.addEventListener("DOMContentLoaded", initRadio);
 </script>
+
+
+<!-- STICKY FLOATING MINI-PLAYER -->
+<div id="floatingRadioBar" class="floating-radio-bar" aria-label="Floating Radio Player">
+    <div class="floating-progress-rail" onclick="seekRadioAudio(event)" title="Seek">
+        <div class="floating-progress-fill" id="floatingProgressFill"></div>
+    </div>
+    <div class="floating-bar-inner">
+        <div class="floating-track-info" onclick="scrollToRadioConsole()" title="Scroll to main console">
+            <div class="floating-cover-wrap">
+                <img id="floatingCover" src="images/ui/ossvarium-crest.png" alt="Cover" class="floating-cover">
+                <span class="floating-onair-dot" id="floatingOnAirDot"></span>
+            </div>
+            <div class="floating-text">
+                <div class="floating-title" id="floatingTrackTitle">OSSVARIUM RADIO</div>
+                <div class="floating-artist" id="floatingArtistName">66.6 MHz // Underground</div>
+            </div>
+        </div>
+        <div class="floating-controls">
+            <button class="floating-btn" onclick="prevRadioTrack()" title="Previous Track" aria-label="Previous">⏮</button>
+            <button class="floating-btn floating-play-btn" id="floatingPlayBtn" onclick="toggleRadioPlay()" title="Play / Pause" aria-label="Play/Pause">▶</button>
+            <button class="floating-btn" onclick="nextRadioTrack()" title="Next Track" aria-label="Next">⏭</button>
+        </div>
+        <div class="floating-actions">
+            <a id="floatingBuyLink" href="catalog.html" class="floating-buy-link" style="display:none;">⚡ BUY</a>
+            <button class="floating-dismiss-btn" onclick="dismissFloatingBar()" title="Dismiss mini player" aria-label="Dismiss">✕</button>
+        </div>
+    </div>
+</div>
 
 </body>
 </html>
