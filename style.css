@@ -3602,38 +3602,29 @@ body.codex-entering::before{
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85), 0 0 12px rgba(180, 40, 40, 0.35);
     cursor: pointer;
     pointer-events: auto !important;
-    user-select: none;
-    -webkit-user-select: none;
     touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
+    -webkit-tap-highlight-color: rgba(220, 50, 50, 0.2);
 
-    /* Αποτροπή τρεμοπαίγματος κατά το scroll */
-    transform: translate3d(0, 0, 0);
-    -webkit-transform: translate3d(0, 0, 0);
-    will-change: transform;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-
-    transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease, opacity 0.1s ease;
 }
 
-#adminPendingLink:hover {
-    background: linear-gradient(180deg, #320d0d 0%, #150505 100%);
-    border-color: #d13a3a;
-    color: #ffffff;
-    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.9), 0 0 16px rgba(220, 50, 50, 0.5);
-    transform: translateY(-2px) translate3d(0, 0, 0);
+@media (hover: hover) {
+    #adminPendingLink:hover {
+        background: linear-gradient(180deg, #320d0d 0%, #150505 100%);
+        border-color: #d13a3a;
+        color: #ffffff;
+        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.9), 0 0 16px rgba(220, 50, 50, 0.5);
+    }
 }
 
 #adminPendingLink:active {
-    transform: scale(0.96) translate3d(0, 0, 0);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    opacity: 0.8;
 }
 
 @media (max-width: 600px) {
     #adminPendingLink {
-        right: calc(14px + env(safe-area-inset-right, 0px)) !important;
-        bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+        right: 14px !important;
+        bottom: 20px !important;
         left: auto !important;
         top: auto !important;
 
@@ -3646,7 +3637,6 @@ body.codex-entering::before{
         border-radius: 7px !important;
     }
 }
-
 
 /* =========================================
    OSSVARIUM — CREATOR RELIC EDITOR
