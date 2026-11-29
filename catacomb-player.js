@@ -3,12 +3,15 @@
    ========================================================== */
 
 (function () {
-    const isRadioPage = window.location.pathname.endsWith("radio.html") || window.location.pathname.endsWith("/radio");
+    const isRadioPage = window.location.pathname.endsWith("radio.html") || 
+                        window.location.pathname.endsWith("/radio") ||
+                        window.location.pathname.includes("radio.html");
     const STORAGE_KEY = "ossvarium_catacomb_radio";
 
     let globalAudio = null;
     let playlist = [];
-    let currentIndex = 0;
+    let currentIndex = -1;
+    let currentTrack = null;
     let isPlaying = false;
     let userWantsPlaying = false;
     let floatingDismissed = false;
@@ -26,19 +29,40 @@
     // Helper: save state to sessionStorage
     function saveState(extra = {}) {
         try {
-            const track = (playlist && playlist[currentIndex]) || extra.track || (getSavedState()?.track) || null;
-            if (!track) return;
+            const trackToSave = extra.track || currentTrack || getSavedState()?.track || null;
+            if (!trackToSave) return;
             const currentTime = globalAudio ? (globalAudio.currentTime || 0) : (extra.currentTime || 0);
             const state = {
                 isPlaying: isPlaying || userWantsPlaying,
                 currentIndex: currentIndex,
                 currentTime: currentTime,
                 timestamp: Date.now(),
-                track: track,
+                track: trackToSave,
                 ...extra
             };
             sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {}
+    }
+
+    // Helper: resolve streaming presigned URL for protected uploads
+    async function resolveAudioUrl(track) {
+        if (!track || !track.audio) return "";
+        let url = track.audio;
+        if (url.startsWith("http://") || url.startsWith("https://")) {
+            return url;
+        }
+        if (url.startsWith("uploads/")) {
+            try {
+                const res = await fetch(`/api/my-purchases?relicId=${encodeURIComponent(track.relicId || "")}&trackTitle=${encodeURIComponent(track.title || "")}&mode=stream`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.audioUrl) return data.audioUrl;
+                }
+            } catch (err) {
+                console.warn("Failed to resolve audio stream URL:", err);
+            }
+        }
+        return url;
     }
 
     // ====================================================
@@ -64,6 +88,16 @@
                     const artistEl = document.getElementById("radioArtistName") || document.getElementById("floatingArtistName");
                     const coverEl = document.getElementById("radioCover") || document.getElementById("floatingCover");
                     const buyEl = document.getElementById("floatingBuyLink") || document.getElementById("radioBuyTrackLink");
+                    const relicLinkEl = document.getElementById("radioRelicLink");
+
+                    let relicId = "";
+                    if (relicLinkEl && relicLinkEl.href) {
+                        const m = relicLinkEl.href.match(/id=([^&]+)/);
+                        if (m) relicId = decodeURIComponent(m[1]);
+                    }
+
+                    const audioSrc = audio.currentSrc || audio.src;
+                    if (!audioSrc) return;
 
                     const state = {
                         isPlaying: !audio.paused,
@@ -73,7 +107,8 @@
                             title: titleEl ? titleEl.textContent.trim() : "OSSVARIUM RADIO",
                             artist: artistEl ? artistEl.textContent.trim() : "Underground Transmission",
                             cover: coverEl ? coverEl.src : "images/ui/ossvarium-crest.png",
-                            audio: audio.currentSrc || audio.src,
+                            audio: audioSrc,
+                            relicId: relicId,
                             buyHref: buyEl ? buyEl.href : "",
                             buyVisible: buyEl ? (buyEl.style.display !== "none") : false
                         }
@@ -88,7 +123,6 @@
 
             audio.addEventListener("play", () => {
                 syncFromRadioDom();
-                // Also ensure floating mini-player is visible on radio if scrolled or requested
                 const bar = document.getElementById("floatingRadioBar");
                 if (bar && window.scrollY > 100) bar.classList.add("visible");
             });
@@ -191,7 +225,7 @@
         document.body.classList.add("has-floating-player");
     }
 
-    function togglePlay() {
+    async function togglePlay() {
         if (!globalAudio) initAudio();
         const playBtn = document.getElementById("floatingPlayBtn");
         if (playBtn) playBtn.classList.remove("needs-gesture");
@@ -201,24 +235,31 @@
             globalAudio.pause();
         } else {
             userWantsPlaying = true;
-            if (!globalAudio.src || globalAudio.src === "" || globalAudio.src.endsWith("#")) {
-                loadTrack(currentIndex, true);
-            } else {
-                globalAudio.play().then(() => {
-                    isPlaying = true;
-                    updatePlayBtnUI(true);
-                }).catch(e => {
-                    console.warn("Audio play blocked by browser:", e);
-                    if (playBtn) playBtn.classList.add("needs-gesture");
-                });
+            if (!currentTrack && playlist.length > 0) {
+                await loadTrack(0, true);
+                return;
+            }
+            if (currentTrack && (!globalAudio.src || globalAudio.src === "" || globalAudio.src.endsWith("#") || globalAudio.error)) {
+                const streamUrl = await resolveAudioUrl(currentTrack);
+                globalAudio.src = streamUrl;
+                currentTrack.audio = streamUrl;
+            }
+            try {
+                await globalAudio.play();
+                isPlaying = true;
+                updatePlayBtnUI(true);
+            } catch (e) {
+                console.warn("Audio play blocked or error:", e);
+                if (playBtn) playBtn.classList.add("needs-gesture");
+                enableGestureResume();
             }
         }
     }
 
     function playNext() {
         if (!playlist || playlist.length === 0) return;
-        currentIndex = (currentIndex + 1) % playlist.length;
-        loadTrack(currentIndex, true);
+        const nextIdx = (currentIndex + 1) % playlist.length;
+        loadTrack(nextIdx, true);
     }
 
     function playPrev() {
@@ -227,33 +268,38 @@
             globalAudio.currentTime = 0;
             return;
         }
-        currentIndex = (currentIndex - 1 + playlist.length) % playlist.length;
-        loadTrack(currentIndex, true);
+        const prevIdx = (currentIndex - 1 + playlist.length) % playlist.length;
+        loadTrack(prevIdx, true);
     }
 
-    function loadTrack(index, autoPlay = false) {
+    async function loadTrack(index, autoPlay = false) {
         if (!playlist || playlist.length === 0) return;
         currentIndex = (index + playlist.length) % playlist.length;
         const track = playlist[currentIndex];
-        if (!track || !track.audio) return;
+        if (!track) return;
 
+        currentTrack = track;
         if (!globalAudio) initAudio();
-        globalAudio.src = track.audio;
+
+        const playUrl = await resolveAudioUrl(track);
+        globalAudio.src = playUrl;
+        currentTrack.audio = playUrl;
 
         updateTrackUI(track);
         showBar();
-        saveState({ track: track });
+        saveState({ track: currentTrack, currentIndex: currentIndex });
 
         if (autoPlay) {
             userWantsPlaying = true;
-            globalAudio.play().then(() => {
+            try {
+                await globalAudio.play();
                 isPlaying = true;
                 updatePlayBtnUI(true);
-            }).catch(() => {
+            } catch (e) {
                 const playBtn = document.getElementById("floatingPlayBtn");
                 if (playBtn) playBtn.classList.add("needs-gesture");
                 enableGestureResume();
-            });
+            }
         }
     }
 
@@ -269,7 +315,11 @@
         if (fCover && track.cover) fCover.src = track.cover;
 
         if (fBuy) {
-            if (track.relicId) {
+            if (track.buyHref) {
+                fBuy.href = track.buyHref;
+                fBuy.innerHTML = "⚡ BUY";
+                fBuy.style.display = "inline-flex";
+            } else if (track.relicId) {
                 const price = Number(track.supportPi || 0);
                 fBuy.innerHTML = `⚡ BUY${price > 0 ? ` · ${price}π` : ""}`;
                 fBuy.href = `release.html?id=${encodeURIComponent(track.relicId)}&track=${encodeURIComponent(track.title || "")}&action=buy`;
@@ -328,6 +378,13 @@
         window.addEventListener("beforeunload", () => {
             saveState();
         });
+
+        // Pause global radio player if another audio element on the page plays (e.g. preview in release.html)
+        document.addEventListener("play", (e) => {
+            if (e.target !== globalAudio && isPlaying) {
+                globalAudio.pause();
+            }
+        }, true);
     }
 
     function enableGestureResume() {
@@ -393,11 +450,20 @@
         showBar();
 
         if (saved && saved.track) {
-            updateTrackUI(saved.track);
+            currentTrack = saved.track;
+            if (typeof saved.currentIndex === "number") {
+                currentIndex = saved.currentIndex;
+            }
+            updateTrackUI(currentTrack);
             initAudio();
-            globalAudio.src = saved.track.audio;
+
+            // Set source
+            if (currentTrack.audio) {
+                globalAudio.src = currentTrack.audio;
+            }
 
             const elapsed = (Date.now() - (saved.timestamp || Date.now())) / 1000;
+            // Only auto-resume if it was actively playing within the last 30 minutes
             if (saved.isPlaying && elapsed < 1800) {
                 userWantsPlaying = true;
                 const resumeTime = Math.max(0, (saved.currentTime || 0) + Math.min(elapsed, 2));
@@ -419,9 +485,10 @@
         await fetchPlaylist();
 
         // If no saved track was loaded, display the first track of playlist
-        if (!saved && playlist.length > 0) {
+        if (!currentTrack && playlist.length > 0) {
             currentIndex = 0;
-            updateTrackUI(playlist[0]);
+            currentTrack = playlist[0];
+            updateTrackUI(currentTrack);
         }
     }
 

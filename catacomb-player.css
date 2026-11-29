@@ -195,8 +195,9 @@
 
 @keyframes floatingPlayGlow {
     0%, 100% { box-shadow: 0 0 4px rgba(255, 68, 68, 0.4); border-color: #8a2b2b; }
-    50% { box-shadow: 0 0 14px rgba(255, 68, 68, 0.85); border-color: #ff4444; transform: scale(1.06); }
+    50% { box-shadow: 0 0 14px rgba(255, 68, 68, 0.85); border-color: #ff4444; }
 }
+
 
 .floating-actions {
     display: flex;
