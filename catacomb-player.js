@@ -16,10 +16,10 @@
     let userWantsPlaying = false;
     let floatingDismissed = false;
 
-    // Helper: read state from sessionStorage
+    // Helper: read state from localStorage (persistent in Pi Browser WebView) with sessionStorage fallback
     function getSavedState() {
         try {
-            const raw = sessionStorage.getItem(STORAGE_KEY);
+            const raw = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
             return raw ? JSON.parse(raw) : null;
         } catch (e) {
             return null;
@@ -40,7 +40,7 @@
                 track: trackToSave,
                 ...extra
             };
-            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
         } catch (e) {}
     }
 
@@ -113,7 +113,7 @@
                             buyVisible: buyEl ? (buyEl.style.display !== "none") : false
                         }
                     };
-                    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
                 } catch (e) {}
             }
 
@@ -133,7 +133,7 @@
                     saved.isPlaying = false;
                     saved.currentTime = audio.currentTime || 0;
                     saved.timestamp = Date.now();
-                    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch(e){}
                 } catch (e) {}
             });
         }

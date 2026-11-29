@@ -16,7 +16,7 @@
     bottom: 0;
     left: 0;
     right: 0;
-    z-index: 9999;
+    z-index: 9999999;
     background: rgba(12, 5, 5, 0.96);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -248,7 +248,8 @@
 
 /* Offset admin button and footer if player is active */
 body.has-floating-player #adminPendingLink {
-    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 64px) !important;
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 74px) !important;
+    z-index: 9999998 !important;
 }
 
 body.has-floating-player {
