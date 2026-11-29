@@ -341,9 +341,9 @@ module.exports = async function handler(req, res) {
         // ---------------------------------
 
         const relicRows = await sql`
-            SELECT tracks
+            SELECT relic_id, tracks
             FROM relics
-            WHERE relic_id = ${relicId}
+            WHERE (relic_id = ${relicId} OR id::text = ${relicId})
               AND status = 'approved'
             LIMIT 1;
         `;
@@ -353,6 +353,8 @@ module.exports = async function handler(req, res) {
                 error: "Relic not found"
             });
         }
+
+        const canonicalRelicId = relicRows[0].relic_id || relicId;
 
         const tracks =
             relicRows[0].tracks;
@@ -390,7 +392,7 @@ module.exports = async function handler(req, res) {
                     downloaded_at
                 FROM purchases
                 WHERE user_uid = ${userUid}
-                  AND relic_id = ${relicId}
+                  AND (relic_id = ${canonicalRelicId} OR relic_id = ${relicId})
                   AND (track_title = ${trackTitle} OR track_title = '__FULL_RELEASE__')
                 ORDER BY created_at DESC
                 LIMIT 1;

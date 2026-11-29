@@ -1222,10 +1222,7 @@
                 const auto = document.getElementById("autoDjToggle");
                 if (auto && auto.checked) {
                     playOccultStatic();
-                    setTimeout(() => {
                     loadTrack(currentTrackIndex + 1, true);
-                        }, 500);
-
                 } else {
                     isPlaying = false;
                     const btn = document.getElementById("radioPlayBtn");
@@ -1467,23 +1464,32 @@
         const audio = getRadioAudio();
         let playUrl = track.audioUrl;
 
-        // Resolve secure streaming presigned URL for private uploads
+        // Resolve secure streaming presigned URL for private uploads with memory cache
         if (playUrl && playUrl.startsWith("uploads/")) {
-            try {
-                const streamRes = await fetch(`/api/my-purchases?relicId=${encodeURIComponent(track.relicId)}&trackTitle=${encodeURIComponent(track.title)}&mode=stream`);
-                if (streamRes.ok) {
-                    const sData = await streamRes.json();
-                    if (sData.audioUrl) {
-                        playUrl = sData.audioUrl;
+            const cacheKey = `${track.relicId || ""}::${track.title || ""}::${playUrl}`;
+            if (_radioStreamCache.has(cacheKey)) {
+                playUrl = _radioStreamCache.get(cacheKey);
+            } else {
+                try {
+                    const streamRes = await fetch(`/api/my-purchases?relicId=${encodeURIComponent(track.relicId)}&trackTitle=${encodeURIComponent(track.title)}&mode=stream`);
+                    if (streamRes.ok) {
+                        const sData = await streamRes.json();
+                        if (sData.audioUrl) {
+                            playUrl = sData.audioUrl;
+                            _radioStreamCache.set(cacheKey, playUrl);
+                        }
                     }
+                } catch (err) {
+                    console.warn("Radio streaming URL resolve error:", err);
                 }
-            } catch (err) {
-                console.warn("Radio streaming URL resolve error:", err);
             }
         }
 
         audio.src = playUrl;
         audio.load();
+
+        // Proactively prefetch next track stream URL for instant next switch
+        prefetchRadioTrack(currentTrackIndex + 1);
 
         if (playImmediate) {
             connectAnalyser();
@@ -1506,18 +1512,31 @@
         }
     }
 
-        function nextRadioTrack() {
+    const _radioStreamCache = new Map();
+
+    function prefetchRadioTrack(index) {
+        if (!currentPlaylist || currentPlaylist.length <= 1) return;
+        const targetIdx = (index + currentPlaylist.length) % currentPlaylist.length;
+        const targetTrack = currentPlaylist[targetIdx];
+        if (targetTrack && targetTrack.audioUrl && targetTrack.audioUrl.startsWith("uploads/")) {
+            const key = `${targetTrack.relicId || ""}::${targetTrack.title || ""}::${targetTrack.audioUrl}`;
+            if (!_radioStreamCache.has(key)) {
+                fetch(`/api/my-purchases?relicId=${encodeURIComponent(targetTrack.relicId || "")}&trackTitle=${encodeURIComponent(targetTrack.title || "")}&mode=stream`)
+                    .then(r => r.ok ? r.json() : null)
+                    .then(d => { if (d && d.audioUrl) _radioStreamCache.set(key, d.audioUrl); })
+                    .catch(() => {});
+            }
+        }
+    }
+
+    function nextRadioTrack() {
         playOccultStatic();
-        setTimeout(() => {
-            loadTrack(currentTrackIndex + 1, true);
-        }, 300);
+        loadTrack(currentTrackIndex + 1, true);
     }
 
     function prevRadioTrack() {
         playOccultStatic();
-        setTimeout(() => {
-            loadTrack(currentTrackIndex - 1, true);
-        }, 300);
+        loadTrack(currentTrackIndex - 1, true);
     }
 
     function updateMediaSession(track) {
@@ -1768,7 +1787,7 @@
     </div>
 </div>
 
-<script src="catacomb-player.js?v=2"></script>
+<script src="catacomb-player.js?v=3"></script>
 
 
 </body>

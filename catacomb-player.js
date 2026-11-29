@@ -16,6 +16,9 @@
     let userWantsPlaying = false;
     let floatingDismissed = false;
 
+    // Cache for resolved streaming presigned URLs
+    const streamUrlCache = new Map();
+
     // Helper: read state from localStorage (persistent in Pi Browser WebView) with sessionStorage fallback
     function getSavedState() {
         try {
@@ -26,7 +29,7 @@
         }
     }
 
-    // Helper: save state to sessionStorage
+    // Helper: save state to localStorage / sessionStorage
     function saveState(extra = {}) {
         try {
             const trackToSave = extra.track || currentTrack || getSavedState()?.track || null;
@@ -40,29 +43,44 @@
                 track: trackToSave,
                 ...extra
             };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); 
+            try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
         } catch (e) {}
     }
 
-    // Helper: resolve streaming presigned URL for protected uploads
+    // Helper: resolve streaming presigned URL for protected uploads with in-memory caching
     async function resolveAudioUrl(track) {
         if (!track || !track.audio) return "";
         let url = track.audio;
         if (url.startsWith("http://") || url.startsWith("https://")) {
             return url;
         }
+        const cacheKey = `${track.relicId || ""}::${track.title || ""}::${url}`;
+        if (streamUrlCache.has(cacheKey)) {
+            return streamUrlCache.get(cacheKey);
+        }
         if (url.startsWith("uploads/")) {
             try {
-                const res = await fetch(`/api/my-purchases?relicId=${encodeURIComponent(track.relicId || "")}&trackTitle=${encodeURIComponent(track.title || "")}&mode=stream`);
+                const relicParam = encodeURIComponent(track.relicId || "");
+                const trackParam = encodeURIComponent(track.title || "");
+                const res = await fetch(`/api/my-purchases?relicId=${relicParam}&trackTitle=${trackParam}&mode=stream`);
                 if (res.ok) {
                     const data = await res.json();
-                    if (data.audioUrl) return data.audioUrl;
+                    if (data.audioUrl) {
+                        streamUrlCache.set(cacheKey, data.audioUrl);
+                        return data.audioUrl;
+                    }
                 }
             } catch (err) {
                 console.warn("Failed to resolve audio stream URL:", err);
             }
         }
         return url;
+    }
+
+    function prefetchTrackAudio(track) {
+        if (!track || !track.audio || !track.audio.startsWith("uploads/")) return;
+        resolveAudioUrl(track).catch(() => {});
     }
 
     // ====================================================
@@ -113,7 +131,8 @@
                             buyVisible: buyEl ? (buyEl.style.display !== "none") : false
                         }
                     };
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); 
+                    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
                 } catch (e) {}
             }
 
@@ -133,7 +152,8 @@
                     saved.isPlaying = false;
                     saved.currentTime = audio.currentTime || 0;
                     saved.timestamp = Date.now();
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch(e){}
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); 
+                    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch(e){}
                 } catch (e) {}
             });
         }
@@ -239,7 +259,7 @@
                 await loadTrack(0, true);
                 return;
             }
-            if (currentTrack && (!globalAudio.src || globalAudio.src === "" || globalAudio.src.endsWith("#") || globalAudio.error)) {
+            if (currentTrack && (!globalAudio.src || globalAudio.src === "" || globalAudio.src.endsWith("#") || globalAudio.error || globalAudio.src.includes("/uploads/"))) {
                 const streamUrl = await resolveAudioUrl(currentTrack);
                 globalAudio.src = streamUrl;
                 currentTrack.audio = streamUrl;
@@ -281,13 +301,24 @@
         currentTrack = track;
         if (!globalAudio) initAudio();
 
-        const playUrl = await resolveAudioUrl(track);
-        globalAudio.src = playUrl;
-        currentTrack.audio = playUrl;
-
         updateTrackUI(track);
         showBar();
+
+        const playUrl = await resolveAudioUrl(track);
+        if (!playUrl || playUrl.startsWith("uploads/")) {
+            console.warn("Unable to resolve stream audio URL for track:", track.title);
+            return;
+        }
+
+        globalAudio.src = playUrl;
+        currentTrack.audio = playUrl;
         saveState({ track: currentTrack, currentIndex: currentIndex });
+
+        // Proactively prefetch the NEXT track into cache so skipping is instant
+        const nextIdx = (currentIndex + 1) % playlist.length;
+        if (playlist[nextIdx]) {
+            prefetchTrackAudio(playlist[nextIdx]);
+        }
 
         if (autoPlay) {
             userWantsPlaying = true;
@@ -296,6 +327,7 @@
                 isPlaying = true;
                 updatePlayBtnUI(true);
             } catch (e) {
+                console.warn("Audio play notice:", e);
                 const playBtn = document.getElementById("floatingPlayBtn");
                 if (playBtn) playBtn.classList.add("needs-gesture");
                 enableGestureResume();
@@ -362,6 +394,14 @@
             saveState();
         });
 
+        globalAudio.addEventListener("error", () => {
+            console.warn("Global audio element error");
+            if (currentTrack) {
+                const cacheKey = `${currentTrack.relicId || ""}::${currentTrack.title || ""}::${currentTrack.audio || ""}`;
+                streamUrlCache.delete(cacheKey);
+            }
+        });
+
         globalAudio.addEventListener("timeupdate", () => {
             const current = globalAudio.currentTime || 0;
             const duration = globalAudio.duration || 0;
@@ -426,7 +466,7 @@
                                     artist: r.artist || "Underground Artist",
                                     audio: t.audio,
                                     cover: r.cover_image || r.cover || "images/ui/ossvarium-crest.png",
-                                    relicId: r.id || r.relic_id || "",
+                                    relicId: r.relic_id || r.id || "",
                                     supportPi: t.support_pi || r.support_pi || 0
                                 });
                             }
@@ -436,6 +476,12 @@
             }
 
             playlist = tracks;
+
+            // Proactively prefetch the first 2 tracks for immediate responsive playback
+            if (playlist.length > 0) {
+                prefetchTrackAudio(playlist[0]);
+                if (playlist.length > 1) prefetchTrackAudio(playlist[1]);
+            }
         } catch (e) {
             console.warn("Failed to load Catacomb playlist:", e);
         }
@@ -458,7 +504,7 @@
             initAudio();
 
             // Set source
-            if (currentTrack.audio) {
+            if (currentTrack.audio && !currentTrack.audio.startsWith("uploads/")) {
                 globalAudio.src = currentTrack.audio;
             }
 
