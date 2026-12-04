@@ -989,7 +989,7 @@
                     <div class="track-status-line" id="radioStatus">TUNING IN...</div>
                     <h2 class="current-track-title" id="radioTrackTitle">Connecting to Void...</h2>
                     <h3 class="current-artist-name" id="radioArtistName">OSSVARIUM ARCHIVE</h3>
-                    <div class="current-album-line" id="radioAlbumTitle">Live Catacomb Stream</div>
+                    <div class="current-album-line" id="radioAlbumTitle">Catacomb AutoDJ Stream</div>
                     
                     <div class="track-badges">
                         <span class="meta-badge" id="radioGenreBadge">METAL</span>
@@ -1037,9 +1037,10 @@
                 <a id="radioRelicLink" href="catalog.html" class="relic-btn">
                     ⚔ VIEW RELEASE
                 </a>
-                <button class="tip-btn" onclick="openRadioTipModal()">
-                    🪙 TIP PRODUCER
-                </button>
+                <a id="radioSupportLink" href="catalog.html" class="tip-btn" style="display:none; text-decoration:none;">
+    🪙 SUPPORT ARTIST
+</a>
+
             </div>
 
         </div>
@@ -1058,7 +1059,7 @@
             <!-- Show 1 -->
             <div class="show-card">
                 <div>
-                    <div class="show-badge">FEATURED SHOW • WEEKLY</div>
+                    <div class="show-badge">FEATURED CURATED SET</div>
                     <h3 class="show-title">The Catacomb Crypt Hour</h3>
                     <div class="show-host">Host: Archon / Ossvarium Collective</div>
                     <div class="show-desc">
@@ -1066,7 +1067,7 @@
                     </div>
                 </div>
                 <div class="show-card-footer">
-                    <span style="font-size:0.75rem; color:#888;">60 MIN • CURATED</span>
+                    <span style="font-size:0.75rem; color:#888;">CURATED SET</span>
                     <button class="show-play-btn" onclick="playCuratedShow('crypt-hour')">
                         ▶ LISTEN NOW
                     </button>
@@ -1084,7 +1085,7 @@
                     </div>
                 </div>
                 <div class="show-card-footer">
-                    <span style="font-size:0.75rem; color:#888;">45 MIN • EPISODE #04</span>
+                    <span style="font-size:0.75rem; color:#888;">CURATED SET</span>
                     <button class="show-play-btn" onclick="playCuratedShow('hellenic-necro')">
                         ▶ LISTEN NOW
                     </button>
@@ -1102,7 +1103,7 @@
                     </div>
                 </div>
                 <div class="show-card-footer">
-                    <span style="font-size:0.75rem; color:#888;">50 MIN • PODCAST</span>
+                    <span style="font-size:0.75rem; color:#888;">CURATED SET</span>
                     <button class="show-play-btn" onclick="playCuratedShow('grind-vaults')">
                         ▶ LISTEN NOW
                     </button>
@@ -1463,6 +1464,17 @@
             relicLink.href = track.relicId ? `release.html?id=${encodeURIComponent(track.relicId)}` : "catalog.html";
         }
 
+                const supportLink = document.getElementById("radioSupportLink");
+        if (supportLink) {
+            if (track.relicId) {
+                supportLink.href = `release.html?id=${encodeURIComponent(track.relicId)}&action=support`;
+                supportLink.style.display = "";
+            } else {
+                supportLink.style.display = "none";
+            }
+        }
+
+
         const audio = getRadioAudio();
         let playUrl = track.audioUrl;
 
@@ -1645,10 +1657,6 @@
                 playerCard.scrollIntoView({ behavior: "smooth", block: "center" });
             }
         }
-    }
-
-    function openRadioTipModal() {
-        alert("🪙 PI TIP PRODUCER\n\nSupport this broadcast with Pi! You can tip the host 0.2 Pi or enter your custom amount.");
     }
 
     function openHostModal() {
