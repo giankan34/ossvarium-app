@@ -2,7 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /admin-reviews.html
-Disallow: /storage-upload-test.html
 Disallow: /pi-callback.html
 
 Sitemap: https://ossvarium.com/sitemap.xml
