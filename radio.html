@@ -1144,8 +1144,10 @@
                 <input type="email" id="hostEmail" required placeholder="producer@example.com">
             </div>
             <div class="form-group">
-                <label for="hostPiWallet">Pi Wallet Public Key (for listener tips)</label>
-                <input type="text" id="hostPiWallet" placeholder="G...">
+                <label for="hostPiWallet">Pi Wallet Public Address (optional, for manual payouts)</label>
+<input type="text" id="hostPiWallet" placeholder="G..." autocomplete="off">
+<small style="display:block; margin-top:6px; opacity:0.75;">Public address only. Never share your passphrase.</small>
+
             </div>
 
             <button type="submit" class="radio-btn radio-btn-primary" style="width:100%; justify-content:center; margin-top:10px;">
