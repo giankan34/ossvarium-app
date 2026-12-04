@@ -164,6 +164,13 @@ if (!visitedReleases.includes(releaseId)) {
 
        handleDeepLinkedTrack();
 
+              if (new URLSearchParams(window.location.search).get("action") === "support") {
+           setTimeout(() => {
+               document.querySelector(".artist-support-btn")?.click();
+           }, 600);
+       }
+
+
 
        try {
     if (!piAuth?.accessToken) {
