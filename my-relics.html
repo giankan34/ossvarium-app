@@ -83,8 +83,9 @@
             </button>
 
             <div
-    id="creatorEmailLogin"
-    style="margin-top:20px;">
+        id="creatorEmailLogin"
+    style="margin-top:20px; display:none;">
+
 
     <p class="submission-text">
         OR ACCESS YOUR CREATOR ARCHIVE BY EMAIL
@@ -250,9 +251,12 @@
 
     <script>
 
-        Pi.init({
-            version: "2.0"
-        });
+                if (typeof Pi !== "undefined") {
+            Pi.init({
+                version: "2.0"
+            });
+        }
+
 
                 const isPiBrowser = /PiBrowser/i.test(navigator.userAgent);
 
@@ -319,10 +323,11 @@ const verifyLinkCode =
 const linkEmailStatus =
     document.getElementById("linkEmailStatus");
 
-// In Pi Browser, hide standalone email login to comply with Pi Network ecosystem rules
-if (isPiBrowser && creatorEmailLogin) {
-    creatorEmailLogin.style.display = "none";
+// Show standalone email login ONLY outside Pi Browser (Pi ecosystem rules)
+if (!isPiBrowser && creatorEmailLogin) {
+    creatorEmailLogin.style.display = "block";
 }
+
 
 
     sendCreatorCode.addEventListener(
