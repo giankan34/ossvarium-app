@@ -1,22 +1,10 @@
 const { neon } = require("@neondatabase/serverless");
-const PiNetwork = require("pi-backend").default;
 const { Resend } = require("resend");
 const crypto = require("crypto");
 
 const resend = new Resend(
     process.env.RESEND_API_KEY
 );
-
-function getPiClient() {
-    if (!process.env.PI_API_KEY || !process.env.PI_WALLET_PRIVATE_SEED) {
-        throw new Error("Pi configuration unavailable");
-    }
-
-    return new PiNetwork(
-        process.env.PI_API_KEY,
-        process.env.PI_WALLET_PRIVATE_SEED
-    );
-}
 
 module.exports = async function handler(req, res) {
 
