@@ -1,6 +1,7 @@
 
 const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
+const { Resend } = require("resend");
 
 module.exports = async function handler(req, res) {
     if (req.method !== "POST") {
@@ -94,6 +95,35 @@ module.exports = async function handler(req, res) {
                     error: "Pending relic not found"
                 });
             }
+
+                        // Approval email (never blocks the approval)
+            try {
+                const approved = updated[0];
+                const artistEmail = String(approved.contact_email || approved.creator_email || "").trim();
+
+                if (process.env.RESEND_API_KEY && artistEmail) {
+                    const resend = new Resend(process.env.RESEND_API_KEY);
+
+                    await resend.emails.send({
+                        from: "OSSVARIUM <verification@ossvarium.com>",
+                        to: artistEmail,
+                        reply_to: "contact@ossvarium.com",
+                        subject: `OSSVARIUM: "${approved.release_title}" is now live (${approved.relic_id})`,
+                        text:
+                            `Hail ${approved.artist},\n\n` +
+                            `Your release "${approved.release_title}" has been approved and is now live in the OSSVARIUM Hall of Relics.\n\n` +
+                            `Relic ID: ${approved.relic_id}\n` +
+                            `Your release page:\nhttps://ossvarium.com/release.html?id=${approved.relic_id}\n\n` +
+                            `Share it with your fans. Pioneers can now preview, buy and support your music with Pi.\n\n` +
+                            `Questions? Just reply to this email.\n\n` +
+                            `- OSSVARIUM\nhttps://ossvarium.com`
+                    });
+                }
+            } catch (mailError) {
+                console.error("OSSVARIUM approval email error:", mailError);
+            }
+
+
 
             return res.status(200).json({
                 success: true,
