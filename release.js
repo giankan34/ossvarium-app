@@ -1822,7 +1822,11 @@ function initializeShareButton() {
     if (!shareBtn) return;
 
     shareBtn.addEventListener("click", () => {
-        const relicUrl = window.location.href;
+                const shareRelicId = String(release?.relicId || "").trim().toUpperCase();
+        const relicUrl = /^OSV-\d{1,8}$/.test(shareRelicId)
+            ? `https://ossvarium.com/r/${shareRelicId}`
+            : window.location.href;
+
         const artist = release?.artist || "Artist";
         const title = release?.title || "Relic";
         const genre = release?.genre || "Underground Metal";
