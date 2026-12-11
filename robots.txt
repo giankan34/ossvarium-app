@@ -5,3 +5,4 @@ Disallow: /admin-reviews.html
 Disallow: /pi-callback.html
 
 Sitemap: https://ossvarium.com/sitemap.xml
+Sitemap: https://ossvarium.com/sitemap-relics.xml
