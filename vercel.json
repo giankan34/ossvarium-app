@@ -1,6 +1,7 @@
 {
   "version": 2,
   "rewrites": [
+    { "source": "/sitemap-relics.xml", "destination": "/api/approved-relics?sitemap=relics" },
     { "source": "/r/:id/cover", "destination": "/api/approved-relics?cover=:id" },
     { "source": "/r/:id", "destination": "/api/approved-relics?share=:id" }
   ]
