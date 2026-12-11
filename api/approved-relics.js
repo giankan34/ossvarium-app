@@ -122,7 +122,6 @@ module.exports = async function handler(req, res) {
 <meta name="twitter:title" content="${esc(pageTitle)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(imageUrl)}">
-<meta http-equiv="refresh" content="0;url=${esc(releaseUrl)}">
 </head>
 <body style="background:#0a0505;color:#ddd;font-family:Georgia,serif;text-align:center;padding:40px;">
 <p>Entering the tomb of <strong>${esc(artist)}</strong>…</p>
