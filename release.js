@@ -1828,7 +1828,7 @@ function initializeShareButton() {
             : window.location.href;
 
         const artist = release?.artist || "Artist";
-        const title = release?.title || "Relic";
+        const title = release?.release || release?.title || "Relic";
         const genre = release?.genre || "Underground Metal";
         const year = release?.year || "";
 
