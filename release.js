@@ -134,6 +134,11 @@ if (!visitedReleases.includes(releaseId)) {
 
         async function renderPage(){
 
+            if (release) {
+        document.title = `${release.artist || "Artist"} – ${release.release || "Release"} | OSSVARIUM`;
+    }
+
+
     releasePage.innerHTML =
 
         renderHeader() +

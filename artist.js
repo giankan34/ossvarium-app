@@ -418,6 +418,9 @@ if (artistMerchLink && artistName) {
         const artist =
         artistReleases[0];
 
+                document.title = `${artist.artist || artistName} | OSSVARIUM`;
+
+
         const artistPhotos = extractArtistPhotos(artist);
 
 
