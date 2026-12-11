@@ -26,6 +26,126 @@ module.exports = async function handler(req, res) {
         });
     }
 
+        // ==========================================
+    // ☠ SHARE PREVIEW PAGE & COVER (/r/OSV-00005)
+    // ==========================================
+    const shareId = String(req.query?.share || "").trim().toUpperCase();
+    const coverId = String(req.query?.cover || "").trim().toUpperCase();
+
+    if (req.method === "GET" && (shareId || coverId)) {
+        const relicId = shareId || coverId;
+        const releaseUrl = `https://ossvarium.com/release.html?id=${encodeURIComponent(relicId)}`;
+
+        if (!/^OSV-\d{1,8}$/.test(relicId)) {
+            res.setHeader("Location", "https://ossvarium.com/catalog.html");
+            return res.status(302).end();
+        }
+
+        try {
+            const sql = neon(process.env.POSTGRES_URL);
+            const rows = await sql`
+                SELECT relic_id, artist, release_title, genre, country, release_year, description, cover
+                FROM relics
+                WHERE relic_id = ${relicId}
+                  AND status = 'approved'
+                LIMIT 1;
+            `;
+            const relic = rows[0];
+
+            if (!relic) {
+                res.setHeader("Location", "https://ossvarium.com/catalog.html");
+                return res.status(302).end();
+            }
+
+            const isAbominy = String(relic.artist || "").trim().toLowerCase() === "abominy";
+
+            // Σταθερό link εξωφύλλου: κάθε φορά υπογράφεται νέο URL
+            if (coverId) {
+                let coverUrl = "https://ossvarium.com/images/ui/ossvarium-crest.png";
+
+                if (isAbominy) {
+                    coverUrl = "https://ossvarium.com/images/abominy-cover.jpg";
+                } else if (relic.cover && relic.cover.startsWith("artist-images/")) {
+                    const s3 = new S3Client({
+                        endpoint: process.env.AWS_ENDPOINT_URL_S3,
+                        region: process.env.AWS_REGION,
+                        credentials: {
+                            accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                            secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+                        },
+                        forcePathStyle: true
+                    });
+                    coverUrl = await getSignedUrl(
+                        s3,
+                        new GetObjectCommand({ Bucket: "ossvarium-private-audio", Key: relic.cover }),
+                        { expiresIn: 3600 }
+                    );
+                } else if (relic.cover && /^https?:\/\//.test(relic.cover)) {
+                    coverUrl = relic.cover;
+                }
+
+                res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=1800");
+                res.setHeader("Location", coverUrl);
+                return res.status(302).end();
+            }
+
+            const esc = (value) => String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+
+            const artist = sanitizeText(relic.artist || "Unknown Artist", 150);
+            const title = sanitizeText(relic.release_title || "Relic", 150);
+            const meta = [relic.genre, relic.country, relic.release_year].filter(Boolean).join(" · ");
+            const desc = sanitizeText(relic.description || "", 180) ||
+                `${meta ? meta + " — " : ""}Listen and support the artist with Pi on OSSVARIUM.`;
+            const pageTitle = `${artist} – ${title} | OSSVARIUM`;
+            const shareUrl = `https://ossvarium.com/r/${relicId}`;
+            const imageUrl = `https://ossvarium.com/r/${relicId}/cover`;
+
+            const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(pageTitle)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(releaseUrl)}">
+<meta property="og:type" content="music.album">
+<meta property="og:site_name" content="OSSVARIUM">
+<meta property="og:title" content="${esc(pageTitle)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(shareUrl)}">
+<meta property="og:image" content="${esc(imageUrl)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(pageTitle)}">
+<meta name="twitter:description" content="${esc(desc)}">
+<meta name="twitter:image" content="${esc(imageUrl)}">
+<meta http-equiv="refresh" content="0;url=${esc(releaseUrl)}">
+</head>
+<body style="background:#0a0505;color:#ddd;font-family:Georgia,serif;text-align:center;padding:40px;">
+<p>Entering the tomb of <strong>${esc(artist)}</strong>…</p>
+<p><a href="${esc(releaseUrl)}" style="color:#df8178;">Continue to ${esc(title)}</a></p>
+<script>location.replace(${JSON.stringify(releaseUrl)});</script>
+</body>
+</html>`;
+
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+            return res.status(200).send(html);
+
+        } catch (error) {
+            console.error("OSSVARIUM share preview error:", error);
+            res.setHeader("Location", coverId
+                ? "https://ossvarium.com/images/ui/ossvarium-crest.png"
+                : releaseUrl);
+            return res.status(302).end();
+        }
+    }
+
+
+
     // ==========================================
     // ☠ RITUAL REVIEWS & ARTIST GUESTBOOK ACTION
     // ==========================================
