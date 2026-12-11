@@ -1818,6 +1818,48 @@ if (verifiedCreatorPiUid) {
 
         const id = inserted[0].id;
 
+        
+        // Submission emails (never block the submission)
+        try {
+            if (process.env.RESEND_API_KEY) {
+                const artistEmail = String(contactEmail || verifiedCreatorEmail || "").trim();
+
+                if (artistEmail) {
+                    await resend.emails.send({
+                        from: "OSSVARIUM <verification@ossvarium.com>",
+                        to: artistEmail,
+                        reply_to: "contact@ossvarium.com",
+                        subject: `OSSVARIUM: We received "${release}"`,
+                        text:
+                            `Hail ${artist},\n\n` +
+                            `Your release "${release}" has been received by OSSVARIUM and is now awaiting review.\n\n` +
+                            `You will receive another email as soon as it is approved and live in the Hall of Relics.\n` +
+                            `You can add or edit tracks later from My Relics.\n\n` +
+                            `Questions? Just reply to this email.\n\n` +
+                            `- OSSVARIUM\nhttps://ossvarium.com`
+                    });
+                }
+
+                await resend.emails.send({
+                    from: "OSSVARIUM <verification@ossvarium.com>",
+                    to: "contact@ossvarium.com",
+                    reply_to: artistEmail || undefined,
+                    subject: `New submission: ${artist} - "${release}"`,
+                    text:
+                        `NEW OSSVARIUM SUBMISSION\n\n` +
+                        `Artist: ${artist}\n` +
+                        `Release: ${release}\n` +
+                        `Country: ${country || "-"}\n` +
+                        `Genre: ${genre || "-"}\n` +
+                        `Contact: ${artistEmail || "-"}\n\n` +
+                        `Review it in the Admin Chamber:\nhttps://ossvarium.com/admin-reviews.html`
+                });
+            }
+        } catch (mailError) {
+            console.error("OSSVARIUM submission email error:", mailError);
+        }
+
+
 
 const updated = await sql`
     SELECT *
