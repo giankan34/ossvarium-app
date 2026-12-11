@@ -1099,6 +1099,45 @@ async function loadCatacombMap(){
 
 }
 
+async function loadNewRelics(){
+    const box = document.getElementById("newRelicsBox");
+    const track = document.getElementById("newRelicsTrack");
+    if(!box || !track) return;
+
+    try {
+        const releases = await loadOssvariumCatalog();
+        const fresh = (releases || [])
+            .filter(item => item.status === "approved" && item.relicId)
+            .slice(0, 6);
+
+        if(!fresh.length) return;
+
+        const esc = value => String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+
+        track.innerHTML = fresh.map((item, index) => `
+            <a class="new-relic-card" href="release.html?id=${encodeURIComponent(item.relicId)}">
+                ${index === 0 ? `<span class="nr-badge">NEW</span>` : ""}
+                ${item.cover
+                    ? `<img src="${esc(item.cover)}" alt="${esc(item.artist)} - ${esc(item.release)}" loading="lazy" decoding="async">`
+                    : `<div class="nr-nocover">☠</div>`
+                }
+                <div class="nr-artist">${esc(item.artist)}</div>
+                <div class="nr-release">«${esc(item.release)}»</div>
+            </a>
+        `).join("");
+
+        box.style.display = "block";
+    } catch (error) {
+        console.error("OSSVARIUM new relics error:", error);
+    }
+}
+
+
+
 async function loadReleaseOfTheDay(){
     const box = document.getElementById("releaseOfTheDay");
     if(!box) return;
@@ -1615,6 +1654,7 @@ loadGenres();
 loadArtists();
 loadCatacombMap();
 loadReleaseOfTheDay();
+loadNewRelics();
 loadArtistOfTheDay();
 loadCatacombChallenge();
 loadCatacombStreak();
