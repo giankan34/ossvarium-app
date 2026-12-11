@@ -27,6 +27,80 @@ module.exports = async function handler(req, res) {
     }
 
         // ==========================================
+    // ☠ DYNAMIC SITEMAP (/sitemap-relics.xml)
+    // ==========================================
+    if (req.method === "GET" && req.query?.sitemap === "relics") {
+        try {
+            const sql = neon(process.env.POSTGRES_URL);
+            const rows = await sql`
+                SELECT relic_id, artist, approved_at
+                FROM relics
+                WHERE status = 'approved'
+                  AND relic_id IS NOT NULL
+                ORDER BY approved_at DESC;
+            `;
+
+            const xmlEsc = (s) => String(s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&apos;");
+
+            const day = (d) => {
+                const t = d ? new Date(d) : null;
+                return t && !isNaN(t) ? t.toISOString().slice(0, 10) : "";
+            };
+
+            const urls = [];
+            const artists = new Map();
+
+            for (const r of rows) {
+                const id = String(r.relic_id || "").trim().toUpperCase();
+                if (!/^OSV-\d{1,8}$/.test(id)) continue;
+
+                const lastmod = day(r.approved_at);
+                urls.push({
+                    loc: `https://ossvarium.com/release.html?id=${encodeURIComponent(id)}`,
+                    lastmod,
+                    priority: "0.8"
+                });
+
+                const name = String(r.artist || "").trim();
+                if (name && !artists.has(name)) {
+                    artists.set(name, lastmod);
+                }
+            }
+
+            for (const [name, lastmod] of artists) {
+                urls.push({
+                    loc: `https://ossvarium.com/artist.html?artist=${encodeURIComponent(name)}`,
+                    lastmod,
+                    priority: "0.7"
+                });
+            }
+
+            const body = urls.map(u =>
+                `  <url>\n    <loc>${xmlEsc(u.loc)}</loc>\n` +
+                (u.lastmod ? `    <lastmod>${u.lastmod}</lastmod>\n` : "") +
+                `    <changefreq>weekly</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+            ).join("\n");
+
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
+
+            res.setHeader("Content-Type", "application/xml; charset=utf-8");
+            res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
+            return res.status(200).send(xml);
+
+        } catch (error) {
+            console.error("OSSVARIUM sitemap error:", error);
+            return res.status(500).send("Sitemap unavailable");
+        }
+    }
+
+
+
+        // ==========================================
     // ☠ SHARE PREVIEW PAGE & COVER (/r/OSV-00005)
     // ==========================================
     const shareId = String(req.query?.share || "").trim().toUpperCase();
