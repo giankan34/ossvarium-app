@@ -370,6 +370,21 @@ const KNOWN_ARTIST_LINEUPS = {
     ]
 };
 
+const KNOWN_ARTIST_INTERVIEWS = {
+    "krushya": [
+        {
+            videoId: "xqGyy0ZoLMw",
+            heading: "BAND Q&A // DOOMINION",
+            title: "KRUSHYA - Answering Your Questions About \"DooMinion\"",
+            description: "The band answers questions about the DooMinion concept album: religion, power, control and resistance.",
+            source: "Krushya-Official",
+            url: "https://www.youtube.com/watch?v=xqGyy0ZoLMw"
+        }
+    ]
+};
+
+
+
 function extractArtistLineup(artist) {
     if (!artist) return [];
     const raw = artist.lineup || artist.members || artist.links?.lineup || artist.links?.members;
@@ -665,6 +680,29 @@ ${(() => {
 </div>
 `;
 })()}
+
+${(() => {
+    const interviews = KNOWN_ARTIST_INTERVIEWS[String(artist.artist || "").trim().toLowerCase()] || [];
+    if (interviews.length === 0) return "";
+    return interviews.map(item => `
+<div class="submission-box ritual-video-box ritual-interview-box">
+    <h2>&#9760; ${escapeHtml(item.heading)} &#9760;</h2>
+    <div class="ritual-video-wrapper">
+        ${renderRitualVideoFacade(item.videoId, item.title)}
+    </div>
+    <div class="ritual-interview-meta">
+        <h3>${escapeHtml(item.title)}</h3>
+        <p>${escapeHtml(item.description)}</p>
+        <div class="ritual-interview-footer">
+            <span>Video: ${escapeHtml(item.source)}</span>
+            <a href="${safeArtistUrl(item.url)}" target="_blank" rel="noopener noreferrer">Watch on YouTube &#8599;</a>
+        </div>
+    </div>
+</div>
+`).join("");
+})()}
+
+
 
 ${(() => {
     if (!artistPhotos || artistPhotos.length === 0) return "";

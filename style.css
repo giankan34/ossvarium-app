@@ -4561,6 +4561,53 @@ body.codex-entering::before{
     box-shadow: 0 0 20px rgba(150, 30, 20, 0.6);
 }
 
+/* Artist interviews / Q&A (KRUSHYA mapping in artist.js) */
+.ritual-interview-meta {
+    max-width: 480px;
+    margin: 14px auto 0;
+    text-align: left;
+}
+
+.ritual-interview-meta h3 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: #e8d8c8;
+    letter-spacing: 0.5px;
+}
+
+.ritual-interview-meta p {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: #a89888;
+}
+
+.ritual-interview-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: #777;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.ritual-interview-footer a {
+    color: #c0392b;
+    text-decoration: none;
+    border: 1px solid rgba(192, 57, 43, 0.5);
+    padding: 6px 10px;
+    border-radius: 4px;
+}
+
+.ritual-interview-footer a:hover {
+    background: rgba(121, 32, 32, 0.35);
+    color: #fff;
+}
+
 
 /* =========================================
    ARTIST PAGE - RITUAL VAULT (GALLERY & LIGHTBOX)
