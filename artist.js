@@ -670,12 +670,8 @@ ${(() => {
 <div class="submission-box ritual-video-box">
     <h2>☠ RITUAL TRANSMISSION ☠</h2>
     <div class="ritual-video-wrapper">
-        <iframe
-            src="https://www.youtube-nocookie.com/embed/${escapeHtml(videoId)}?rel=0"
-            title="Ritual Transmission"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen>
-        </iframe>
+                ${renderRitualVideoFacade(videoId, "Ritual Transmission")}
+
     </div>
 </div>
 `;
