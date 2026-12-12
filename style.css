@@ -4507,6 +4507,61 @@ body.codex-entering::before{
     border: none;
 }
 
+/* Click-to-play facade (YouTube loads only on tap) */
+.ritual-video-facade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: #000;
+    cursor: pointer;
+    display: block;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.ritual-video-facade img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: grayscale(35%) brightness(0.7) contrast(1.1);
+    transition: filter 0.25s ease;
+}
+
+.ritual-video-facade:hover img,
+.ritual-video-facade:focus-visible img {
+    filter: grayscale(0%) brightness(0.85) contrast(1.1);
+}
+
+.ritual-video-facade:focus-visible {
+    outline: 2px solid #c0392b;
+    outline-offset: -2px;
+}
+
+.ritual-video-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 64px;
+    height: 64px;
+    box-sizing: border-box;
+    padding-left: 5px;
+    border-radius: 50%;
+    background: rgba(121, 32, 32, 0.9);
+    border: 2px solid rgba(220, 120, 100, 0.75);
+    color: #fff;
+    font-size: 24px;
+    line-height: 60px;
+    text-align: center;
+    box-shadow: 0 0 20px rgba(150, 30, 20, 0.6);
+}
+
+
 /* =========================================
    ARTIST PAGE - RITUAL VAULT (GALLERY & LIGHTBOX)
    ========================================= */

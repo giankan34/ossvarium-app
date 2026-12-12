@@ -34,6 +34,31 @@ function extractYouTubeVideoId(url) {
   return null;
 }
 
+function renderRitualVideoFacade(videoId, title) {
+  const id = escapeHtml(videoId);
+  const label = escapeHtml(title || "Ritual Transmission");
+  return `
+    <button type="button" class="ritual-video-facade" data-video-id="${id}" data-video-title="${label}" aria-label="Play video: ${label}">
+      <img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" decoding="async">
+      <span class="ritual-video-play" aria-hidden="true">&#9654;</span>
+    </button>`;
+}
+
+document.addEventListener("click", function (e) {
+  const facade = e.target.closest(".ritual-video-facade");
+  if (!facade) return;
+  const id = facade.dataset.videoId || "";
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
+  const iframe = document.createElement("iframe");
+  iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0&autoplay=1&playsinline=1";
+  iframe.title = facade.dataset.videoTitle || "Ritual Transmission";
+  iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+  iframe.allowFullscreen = true;
+  facade.replaceWith(iframe);
+});
+
+
+
 function extractArtistPhotos(artist) {
   if (!artist) return [];
   const rawList = [];
