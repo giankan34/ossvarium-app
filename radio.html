@@ -923,6 +923,109 @@
             }
         }
 
+                /* VIDEO BROADCAST CARD (Band Q&A / interviews) */
+        .show-video-thumb {
+            position: relative;
+            display: block;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            padding: 0;
+            margin: 0 0 12px;
+            border: 1px solid #3d1414;
+            border-radius: 4px;
+            overflow: hidden;
+            background: #000;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .show-video-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            filter: grayscale(35%) brightness(0.7) contrast(1.1);
+            transition: filter 0.25s ease;
+        }
+
+        .show-video-thumb:hover img,
+        .show-video-thumb:focus-visible img {
+            filter: grayscale(0%) brightness(0.85) contrast(1.1);
+        }
+
+        .show-video-play {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 52px;
+            height: 52px;
+            box-sizing: border-box;
+            padding-left: 4px;
+            border-radius: 50%;
+            background: rgba(121, 32, 32, 0.9);
+            border: 2px solid rgba(220, 120, 100, 0.75);
+            color: #fff;
+            font-size: 20px;
+            line-height: 48px;
+            text-align: center;
+            box-shadow: 0 0 18px rgba(150, 30, 20, 0.6);
+        }
+
+        .show-dossier-link {
+            font-size: 0.75rem;
+            color: #888;
+            text-decoration: none;
+            letter-spacing: 1px;
+        }
+
+        .show-dossier-link:hover { color: var(--gold-accent); }
+
+        /* VIDEO MODAL */
+        .video-modal-box {
+            max-width: 720px;
+            padding: 22px 16px 18px;
+        }
+
+        .video-modal-title {
+            font-family: 'Cinzel', serif;
+            color: #fff;
+            font-size: 1rem;
+            line-height: 1.35;
+            letter-spacing: 1px;
+            margin: 0 36px 14px 0;
+        }
+
+        .video-modal-frame {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border: 1px solid var(--blood-red);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .video-modal-frame iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+
+        .video-modal-yt {
+            display: inline-block;
+            margin-top: 12px;
+            font-size: 0.75rem;
+            color: var(--gold-accent);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            text-decoration: none;
+        }
+
+
     </style>
 
 <!-- Vercel Web Analytics -->
@@ -1056,6 +1159,38 @@
         </div>
 
         <div class="shows-grid" id="showsGrid">
+
+                        <!-- Band Q&A: KRUSHYA -->
+            <div class="show-card">
+                <div>
+                    <button type="button" class="show-video-thumb"
+                            data-video-id="xqGyy0ZoLMw"
+                            data-video-title="KRUSHYA - Answering Your Questions About &quot;DooMinion&quot;"
+                            onclick="openVideoModal(this)"
+                            aria-label="Watch the KRUSHYA Q&amp;A video">
+                        <img src="https://i.ytimg.com/vi/xqGyy0ZoLMw/hqdefault.jpg" alt="" loading="lazy" decoding="async">
+                        <span class="show-video-play" aria-hidden="true">&#9654;</span>
+                    </button>
+                    <div class="show-badge">BAND Q&amp;A // INTERVIEW</div>
+                    <h3 class="show-title">KRUSHYA – Answering Your Questions About "DooMinion"</h3>
+                    <div class="show-host">Video: Krushya-Official</div>
+                    <div class="show-desc">
+                        The band answers questions about the DooMinion concept album: religion, power, control and resistance.
+                    </div>
+                </div>
+                <div class="show-card-footer">
+                    <a class="show-dossier-link" href="artist.html?artist=Krushya">KRUSHYA DOSSIER →</a>
+                    <button class="show-play-btn"
+                            data-video-id="xqGyy0ZoLMw"
+                            data-video-title="KRUSHYA - Answering Your Questions About &quot;DooMinion&quot;"
+                            onclick="openVideoModal(this)">
+                        ▶ WATCH
+                    </button>
+                </div>
+            </div>
+
+
+
             <!-- Show 1 -->
             <div class="show-card">
                 <div>
@@ -1113,6 +1248,18 @@
     </section>
 
 </div>
+
+<!-- VIDEO MODAL (Band Q&A / interviews) -->
+<div class="ritual-modal-backdrop" id="videoModal" onclick="if (event.target === this) closeVideoModal()">
+    <div class="ritual-modal-box video-modal-box">
+        <button class="modal-close-btn" onclick="closeVideoModal()" aria-label="Close video">&times;</button>
+        <h3 class="video-modal-title" id="videoModalTitle"></h3>
+        <div class="video-modal-frame" id="videoModalFrame"></div>
+        <a class="video-modal-yt" id="videoModalYoutube" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
+    </div>
+</div>
+
+
 
 <!-- HOST APPLICATION MODAL -->
 <div class="ritual-modal-backdrop" id="hostModal">
@@ -1666,6 +1813,36 @@
     function closeHostModal() {
         document.getElementById("hostModal").style.display = "none";
     }
+
+    
+    function openVideoModal(el) {
+        const id = (el && el.dataset.videoId) || "";
+        if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
+        if (radioAudio && !radioAudio.paused) radioAudio.pause();
+        document.getElementById("videoModalTitle").textContent = el.dataset.videoTitle || "";
+        const frame = document.getElementById("videoModalFrame");
+        frame.innerHTML = "";
+        const iframe = document.createElement("iframe");
+        iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0&autoplay=1&playsinline=1";
+        iframe.title = el.dataset.videoTitle || "Video";
+        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+        iframe.allowFullscreen = true;
+        frame.appendChild(iframe);
+        document.getElementById("videoModalYoutube").href = "https://www.youtube.com/watch?v=" + id;
+        document.getElementById("videoModal").style.display = "flex";
+    }
+
+    function closeVideoModal() {
+        document.getElementById("videoModalFrame").innerHTML = "";
+        document.getElementById("videoModal").style.display = "none";
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && document.getElementById("videoModal").style.display === "flex") {
+            closeVideoModal();
+        }
+    });
+
 
     async function submitHostApplication(e) {
         e.preventDefault();
