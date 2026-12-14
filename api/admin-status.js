@@ -1,4 +1,3 @@
-
 const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
 const {
@@ -722,6 +721,38 @@ if (action === "audio-preview") {
 
     const actionPost = body?.action || req.query?.action;
 
+    const sql = neon(process.env.POSTGRES_URL);
+
+    const products = await sql`
+        SELECT *
+        FROM merch_products
+        WHERE status = 'pending'
+        ORDER BY created_at DESC;
+    `;
+
+    return res.status(200).json({
+        success: true,
+        products
+    });
+}
+
+
+if (req.method === "POST" && (action === "record-payout" || action === "delete-payout")) {
+    if (!isAdmin) {
+        return res.status(403).json({
+            error: "Admin access required"
+        });
+    }
+
+    let body = req.body;
+    if (typeof body === "string") {
+        try {
+            body = JSON.parse(body);
+        } catch (_) {}
+    }
+
+    const actionPost = action;
+
     if (actionPost === "record-payout") {
         const artist = String(body?.artist || "").trim();
         const amountPi = Number(body?.amount_pi);
@@ -806,21 +837,6 @@ if (action === "audio-preview") {
             deleted: deleted[0]
         });
     }
-
-
-    const sql = neon(process.env.POSTGRES_URL);
-
-    const products = await sql`
-        SELECT *
-        FROM merch_products
-        WHERE status = 'pending'
-        ORDER BY created_at DESC;
-    `;
-
-    return res.status(200).json({
-        success: true,
-        products
-    });
 }
 
 
