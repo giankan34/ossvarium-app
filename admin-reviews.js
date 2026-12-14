@@ -761,7 +761,7 @@ async function reviewMerch(id, action) {
    ========================================================== */
 
 function switchAdminTab(tabName) {
-    const tabs = ["judgement", "sales", "users"];
+    const tabs = ["judgement", "sales", "users", "transfers"];
     tabs.forEach(t => {
         const pane = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
         const btn = document.getElementById("tabBtn" + t.charAt(0).toUpperCase() + t.slice(1));
@@ -783,6 +783,10 @@ function switchAdminTab(tabName) {
 
     if (tabName === "sales" || tabName === "users") {
         loadSalesOverview();
+    }
+
+    if (tabName === "transfers") {
+        loadTransferCandidates();
     }
 }
 
@@ -1264,5 +1268,138 @@ async function deletePayoutRecord(payoutId, artist, amount) {
     } catch (err) {
         console.error("deletePayoutRecord error:", err);
         alert("⚠️ Failed to undo payout: " + err.message);
+    }
+}
+
+
+// ===== RELIC TRANSFER TO ARTIST =====
+let pendingTransfer = null;
+
+async function loadTransferCandidates() {
+    const select = document.getElementById("transferRelicSelect");
+    const logBox = document.getElementById("transferLogContainer");
+    try {
+        const response = await fetch("/api/admin-status?action=transfer-candidates", {
+            credentials: "same-origin"
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Failed to load relics");
+        }
+
+        select.innerHTML = '<option value="">— Select relic —</option>' +
+            data.relics.map(r =>
+                `<option value="${escapeHtml(r.relic_id)}">${escapeHtml(r.relic_id)} · ${escapeHtml(r.artist)} — ${escapeHtml(r.release_title)} (${escapeHtml(r.contact_email || "no email")})</option>`
+            ).join("");
+
+        if (!data.transfers.length) {
+            logBox.innerHTML = '<p style="text-align:center; color:#888; padding:20px;">No transfers yet.</p>';
+        } else {
+            logBox.innerHTML = `
+                <table style="width:100%; border-collapse:collapse; font-size:12px; color:#e5d5d5;">
+                    <thead><tr style="color:#a58a7f; text-align:left;">
+                        <th style="padding:6px;">DATE</th><th style="padding:6px;">RELIC</th>
+                        <th style="padding:6px;">FROM</th><th style="padding:6px;">TO</th>
+                        <th style="padding:6px;">PROFILE</th>
+                    </tr></thead>
+                    <tbody>${data.transfers.map(t => `
+                        <tr style="border-top:1px solid #331515;">
+                            <td style="padding:6px;">${escapeHtml(new Date(t.created_at).toLocaleString())}</td>
+                            <td style="padding:6px;">${escapeHtml(t.relic_id)} · ${escapeHtml(t.artist)} — ${escapeHtml(t.release_title)}</td>
+                            <td style="padding:6px;">${escapeHtml(t.from_email || "—")}</td>
+                            <td style="padding:6px;">${escapeHtml(t.to_email)}</td>
+                            <td style="padding:6px;">${t.profile_moved ? "moved" : "—"}</td>
+                        </tr>`).join("")}
+                    </tbody>
+                </table>`;
+        }
+    } catch (err) {
+        console.error("loadTransferCandidates error:", err);
+        select.innerHTML = '<option value="">Could not load relics</option>';
+        logBox.innerHTML = `<p style="text-align:center; color:#c62828; padding:20px;">${escapeHtml(err.message)}</p>`;
+    }
+}
+
+async function checkRelicTransfer() {
+    const relicId = document.getElementById("transferRelicSelect").value;
+    const email = document.getElementById("transferEmailInput").value.trim();
+    const box = document.getElementById("transferSummary");
+    pendingTransfer = null;
+
+    if (!relicId || !email) {
+        alert("Select a relic and enter the artist email.");
+        return;
+    }
+
+    box.style.display = "block";
+    box.innerHTML = "Checking account...";
+
+    try {
+        const response = await fetch(
+            "/api/admin-status?action=transfer-lookup&relicId=" +
+            encodeURIComponent(relicId) + "&email=" + encodeURIComponent(email),
+            { credentials: "same-origin" }
+        );
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Check failed");
+        }
+
+        const s = data.summary;
+        pendingTransfer = { relicId: s.relicId, email: s.toEmail };
+
+        box.innerHTML = `
+            <div><b>RELIC:</b> ${escapeHtml(s.relicId)} · ${escapeHtml(s.artist)} — ${escapeHtml(s.releaseTitle)}</div>
+            <div><b>FROM:</b> ${escapeHtml(s.fromEmail || "—")}${s.fromHasPi ? " (+ Pi account)" : ""}</div>
+            <div><b>TO:</b> ${escapeHtml(s.toEmail)}${s.toArtistName ? " · " + escapeHtml(s.toArtistName) : ""}${s.toHasPi ? " (+ Pi linked)" : ""}</div>
+            <div><b>EXISTING SALES:</b> ${Number(s.existingSales) || 0}${s.existingSales ? " — their history will show in the new owner's My Relics" : ""}</div>
+            <div><b>PROFILE:</b> ${escapeHtml(s.profileNote)}</div>
+            <div style="text-align:center; margin-top:14px;">
+                <button type="button" class="submit-btn" id="transferConfirmBtn" onclick="confirmRelicTransfer()" style="padding:9px 20px; font-size:12px; background:#792020; border-color:#c62828;">
+                    ☠ CONFIRM TRANSFER ☠
+                </button>
+            </div>`;
+    } catch (err) {
+        box.innerHTML = `<span style="color:#ff8a80;">⚠️ ${escapeHtml(err.message)}</span>`;
+    }
+}
+
+async function confirmRelicTransfer() {
+    if (!pendingTransfer) return;
+    const { relicId, email } = pendingTransfer;
+
+    if (!confirm(`Transfer ${relicId} to ${email}?\n\nThe new owner will manage it from My Relics.`)) {
+        return;
+    }
+
+    const btn = document.getElementById("transferConfirmBtn");
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "TRANSFERRING...";
+    }
+
+    try {
+        const response = await fetch("/api/admin-status?action=transfer-relic", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ relicId, email, confirm: true })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Transfer failed");
+        }
+
+        alert(`✅ ${relicId} now belongs to ${email}.`);
+        pendingTransfer = null;
+        document.getElementById("transferSummary").style.display = "none";
+        document.getElementById("transferEmailInput").value = "";
+        await loadTransferCandidates();
+    } catch (err) {
+        alert("⚠️ Transfer failed: " + err.message);
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = "☠ CONFIRM TRANSFER ☠";
+        }
     }
 }

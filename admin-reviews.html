@@ -38,6 +38,9 @@
             <button type="button" class="submit-btn admin-tab-btn" id="tabBtnUsers" onclick="switchAdminTab('users')" style="margin:0; padding:10px 18px; font-size:12px; letter-spacing:1px; background:#200b0b; color:#e5b9b9; border:1px solid #592020;">
                 👥 PIONEERS & LOGINS
             </button>
+            <button type="button" class="submit-btn admin-tab-btn" id="tabBtnTransfers" onclick="switchAdminTab('transfers')" style="margin:0; padding:10px 18px; font-size:12px; letter-spacing:1px; background:#200b0b; color:#e5b9b9; border:1px solid #592020;">
+                🔁 RELIC TRANSFER
+            </button>
         </div>
 
         <!-- TAB 1: JUDGEMENT (RELICS & MERCH) -->
@@ -189,6 +192,39 @@
                 <div id="knownBuyersContainer" style="overflow-x:auto;">
                     <p style="text-align:center; color:#888; padding:20px;">Loading buyer records...</p>
                 </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: RELIC TRANSFER -->
+        <div id="tabTransfers" class="admin-tab-pane" style="display:none;">
+            <h1>🔁 TRANSFER RELIC TO ARTIST 🔁</h1>
+            <p class="submission-text">
+                Move an approved relic to the artist's own account. Only the owner changes: audio, cover, prices and approval stay as they are. The artist must have logged in once with email on My Relics.
+            </p>
+
+            <div style="max-width:520px; margin:20px auto; text-align:left;">
+                <label style="font-size:11px; letter-spacing:1px; color:#a58a7f; display:block; margin-bottom:4px;">APPROVED RELIC</label>
+                <select id="transferRelicSelect" style="width:100%; background:#200b0b; border:1px solid #592020; color:#fff; font-size:13px; padding:9px; border-radius:6px; box-sizing:border-box;">
+                    <option value="">Loading relics...</option>
+                </select>
+
+                <label style="font-size:11px; letter-spacing:1px; color:#a58a7f; display:block; margin:14px 0 4px;">ARTIST EMAIL (NEW OWNER)</label>
+                <input id="transferEmailInput" type="email" placeholder="artist@example.com" autocomplete="off" style="width:100%; background:#090909; border:1px solid #592020; color:#fff; font-size:14px; padding:9px 12px; border-radius:6px; box-sizing:border-box;">
+
+                <div style="text-align:center; margin-top:16px;">
+                    <button type="button" class="submit-btn" id="transferCheckBtn" onclick="checkRelicTransfer()" style="padding:9px 20px; font-size:12px;">
+                        ⚔ CHECK ACCOUNT
+                    </button>
+                </div>
+
+                <div id="transferSummary" style="display:none; margin-top:20px; padding:15px; border:1px dashed #c62828; background:rgba(0,0,0,0.4); border-radius:6px; font-size:13px; line-height:1.7; color:#e5d5d5;"></div>
+            </div>
+
+            <h2 style="font-family:'Cinzel',serif; color:#c62828; font-size:18px; letter-spacing:1px; margin:40px 0 12px; text-align:left;">
+                📜 TRANSFER LOG (LAST 20)
+            </h2>
+            <div id="transferLogContainer" style="overflow-x:auto;">
+                <p style="text-align:center; color:#888; padding:20px;">Loading transfer log...</p>
             </div>
         </div>
 

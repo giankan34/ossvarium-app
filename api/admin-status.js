@@ -59,6 +59,203 @@ const action =
     req.query?.action ||
     requestUrl.searchParams.get("action");
 
+        // ===== RELIC TRANSFER TO ARTIST (admin only) =====
+        // Changes ONLY the owner fields of an approved relic
+        // (contact_email, creator_email, creator_pi_uid, creator_pi_username).
+        // Audio, cover, URLs, prices, status and public_email are never touched.
+        if (
+            action === "transfer-candidates" ||
+            action === "transfer-lookup" ||
+            action === "transfer-relic"
+        ) {
+            if (!isAdmin) {
+                return res.status(403).json({ error: "Admin access required" });
+            }
+
+            const sql = neon(process.env.POSTGRES_URL);
+            const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+            await sql`
+                CREATE TABLE IF NOT EXISTS relic_transfers (
+                    id SERIAL PRIMARY KEY,
+                    relic_id TEXT NOT NULL,
+                    artist TEXT,
+                    release_title TEXT,
+                    from_email TEXT,
+                    from_pi_uid TEXT,
+                    to_email TEXT NOT NULL,
+                    to_pi_uid TEXT,
+                    profile_moved BOOLEAN DEFAULT FALSE,
+                    transferred_by TEXT DEFAULT 'admin',
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                );
+            `;
+
+            if (req.method === "GET" && action === "transfer-candidates") {
+                const relics = await sql`
+                    SELECT relic_id, artist, release_title, contact_email,
+                           (creator_pi_uid IS NOT NULL AND creator_pi_uid <> '') AS has_pi_owner,
+                           approved_at
+                    FROM relics
+                    WHERE status = 'approved'
+                    ORDER BY approved_at DESC NULLS LAST, id DESC;
+                `;
+                const transfers = await sql`
+                    SELECT id, relic_id, artist, release_title, from_email,
+                           to_email, profile_moved, created_at
+                    FROM relic_transfers
+                    ORDER BY created_at DESC
+                    LIMIT 20;
+                `;
+                return res.status(200).json({ success: true, relics, transfers });
+            }
+
+            const input = req.method === "POST"
+                ? (typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {}))
+                : {
+                    relicId: requestUrl.searchParams.get("relicId"),
+                    email: requestUrl.searchParams.get("email")
+                };
+
+            const relicId = String(input.relicId || "").trim();
+            const toEmail = String(input.email || "").trim().toLowerCase();
+
+            if (!/^OSV-\d+$/i.test(relicId)) {
+                return res.status(400).json({ error: "Invalid relic ID" });
+            }
+            if (!EMAIL_RE.test(toEmail)) {
+                return res.status(400).json({ error: "Invalid artist email" });
+            }
+
+            const relicRows = await sql`
+                SELECT id, relic_id, artist, release_title, contact_email,
+                       creator_email, creator_pi_uid
+                FROM relics
+                WHERE relic_id = ${relicId} AND status = 'approved'
+                LIMIT 1;
+            `;
+            if (relicRows.length === 0) {
+                return res.status(404).json({ error: "Approved relic not found" });
+            }
+            const relic = relicRows[0];
+            const fromEmail = String(relic.contact_email || relic.creator_email || "").trim().toLowerCase();
+
+            if (fromEmail && fromEmail === toEmail) {
+                return res.status(400).json({ error: "This relic already belongs to that email" });
+            }
+
+            // The artist must have verified this email via email login
+            const verified = await sql`
+                SELECT 1 FROM creator_email_verifications
+                WHERE LOWER(email) = ${toEmail} AND verified_at IS NOT NULL
+                LIMIT 1;
+            `;
+            if (verified.length === 0) {
+                return res.status(404).json({
+                    error: "No verified OSSVARIUM account with this email. Ask the artist to log in once with email on my-relics.html first."
+                });
+            }
+
+            const targetProfile = await sql`
+                SELECT id, artist_name, creator_pi_uid, creator_pi_username
+                FROM artist_profiles
+                WHERE LOWER(creator_email) = ${toEmail}
+                LIMIT 1;
+            `;
+            const toPiUid = targetProfile[0]?.creator_pi_uid || null;
+            const toPiUsername = targetProfile[0]?.creator_pi_username || null;
+
+            // Source profile moves only if: it is email-only, the target has no
+            // profile yet, and the source keeps no other relics after transfer.
+            let sourceProfile = [];
+            let otherSourceRelics = 0;
+            if (fromEmail) {
+                sourceProfile = await sql`
+                    SELECT id, artist_name
+                    FROM artist_profiles
+                    WHERE LOWER(creator_email) = ${fromEmail}
+                      AND (creator_pi_uid IS NULL OR creator_pi_uid = '')
+                    LIMIT 1;
+                `;
+                const others = await sql`
+                    SELECT COUNT(*)::int AS n FROM relics
+                    WHERE LOWER(contact_email) = ${fromEmail}
+                      AND relic_id <> ${relicId}
+                      AND status <> 'rejected';
+                `;
+                otherSourceRelics = others[0].n;
+            }
+            const willMoveProfile =
+                sourceProfile.length > 0 &&
+                targetProfile.length === 0 &&
+                otherSourceRelics === 0;
+
+            const sales = await sql`
+                SELECT COUNT(*)::int AS n FROM purchases WHERE relic_id = ${relicId};
+            `;
+
+            const summary = {
+                relicId: relic.relic_id,
+                artist: relic.artist,
+                releaseTitle: relic.release_title,
+                fromEmail: fromEmail || null,
+                fromHasPi: Boolean(relic.creator_pi_uid),
+                toEmail,
+                toArtistName: targetProfile[0]?.artist_name || null,
+                toHasPi: Boolean(toPiUid),
+                existingSales: sales[0].n,
+                willMoveProfile,
+                profileNote: willMoveProfile
+                    ? "Artist profile (bio, photo, links) will move to the new owner."
+                    : sourceProfile.length === 0
+                        ? "No source profile to move."
+                        : targetProfile.length > 0
+                            ? "New owner already has a profile; it will be kept. Source profile stays."
+                            : "Source email still owns other relics; profile stays."
+            };
+
+            if (req.method === "GET" && action === "transfer-lookup") {
+                return res.status(200).json({ success: true, summary });
+            }
+
+            if (req.method !== "POST" || input.confirm !== true) {
+                return res.status(400).json({ error: "Confirmation required" });
+            }
+
+            const queries = [
+                sql`
+                    UPDATE relics
+                    SET contact_email = ${toEmail},
+                        creator_email = ${toEmail},
+                        creator_pi_uid = ${toPiUid},
+                        creator_pi_username = ${toPiUsername}
+                    WHERE id = ${relic.id} AND status = 'approved';
+                `,
+                sql`
+                    INSERT INTO relic_transfers (
+                        relic_id, artist, release_title, from_email, from_pi_uid,
+                        to_email, to_pi_uid, profile_moved
+                    ) VALUES (
+                        ${relic.relic_id}, ${relic.artist}, ${relic.release_title},
+                        ${fromEmail || null}, ${relic.creator_pi_uid || null},
+                        ${toEmail}, ${toPiUid}, ${willMoveProfile}
+                    );
+                `
+            ];
+            if (willMoveProfile) {
+                queries.push(sql`
+                    UPDATE artist_profiles
+                    SET creator_email = ${toEmail}, updated_at = NOW()
+                    WHERE id = ${sourceProfile[0].id};
+                `);
+            }
+
+            await sql.transaction(queries);
+
+            return res.status(200).json({ success: true, summary });
+        }
+        // ===== END RELIC TRANSFER =====
+
     if (req.method === "GET" && action === "merch-preview") {
     if (!isAdmin) {
         return res.status(403).json({
