@@ -78,24 +78,32 @@ function updateBook() {
 }
 
 // =========================
-// NATURAL PAGE TURN (leaf engine)
+// NATURAL PAGE TURN (curling leaf engine)
+// The turning page is cut into thin vertical strips chained along the
+// spine. Each strip bends a little more than the one before it, so the
+// parchment curves like real paper instead of turning as a stiff board.
 // =========================
 
 const reduceMotion =
     window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const LEAF_MS = 950;
-const LEAF_EASE = "cubic-bezier(.45,.05,.3,1)";
+const LEAF_MS = 1050;
+const SPINE_END = -92;   // where the leaf ends (edge-on over the spine)
+const MAX_BEND = 78;     // how strongly the paper curls mid-turn (deg)
 let isTurning = false;
 
+function stripIds(el) {
+    el.removeAttribute("id");
+    el.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    el.setAttribute("aria-hidden", "true");
+    return el;
+}
+
 function makeLeafClone(page) {
-    const leaf = page.cloneNode(true);
-    leaf.removeAttribute("id");
-    leaf.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    const leaf = stripIds(page.cloneNode(true));
     leaf.classList.remove("active");
     leaf.classList.add("codex-leaf");
-    leaf.setAttribute("aria-hidden", "true");
     leaf.style.top = page.offsetTop + "px";
     leaf.style.left = page.offsetLeft + "px";
     leaf.style.width = page.offsetWidth + "px";
@@ -111,18 +119,107 @@ function addOverlay(target, className) {
     return el;
 }
 
-function finishTurn(cleanup) {
-    cleanup.forEach((el) => el && el.remove());
-    isTurning = false;
+// Build a curling copy of a page. set(v): 0 = lying flat, 1 = turned away.
+function buildCurl(page) {
+    const W = page.offsetWidth;
+    const H = page.offsetHeight;
+    const N = W < 520 ? 16 : 22;
+    const sw = W / N;
+
+    const root = document.createElement("div");
+    root.className = "codex-curl";
+    root.setAttribute("aria-hidden", "true");
+    root.style.top = page.offsetTop + "px";
+    root.style.left = page.offsetLeft + "px";
+    root.style.width = W + "px";
+    root.style.height = H + "px";
+    root.style.perspective = Math.round(Math.max(1500, W * 3.2)) + "px";
+
+    const strips = [];
+    const shades = [];
+    let parent = root;
+
+    for (let i = 0; i < N; i++) {
+        const strip = document.createElement("div");
+        strip.className = "curl-strip";
+        strip.style.left = (i === 0 ? 0 : sw) + "px";
+        strip.style.width = sw + "px";
+        strip.style.height = H + "px";
+
+        const face = document.createElement("div");
+        face.className = "curl-face";
+        // +1px overlap hides hairline seams between strips
+        face.style.width = (sw + (i < N - 1 ? 1 : 0)) + "px";
+
+        const copy = stripIds(page.cloneNode(true));
+        copy.classList.remove("active");
+        copy.classList.add("codex-curl-page");
+        copy.style.left = (-i * sw) + "px";
+        copy.style.width = W + "px";
+        copy.style.height = H + "px";
+        face.appendChild(copy);
+
+        const shade = addOverlay(face, "curl-shade");
+
+        const back = document.createElement("div");
+        back.className = "curl-back";
+        back.style.width = (sw + (i < N - 1 ? 1 : 0)) + "px";
+
+        strip.appendChild(face);
+        strip.appendChild(back);
+        parent.appendChild(strip);
+        parent = strip;
+
+        strips.push(strip);
+        shades.push(shade);
+    }
+
+    // Bend is concentrated toward the free edge, like paper lifted by its corner
+    const weights = strips.map((_, i) => Math.pow(i / (N - 1), 1.8));
+    const wSum = weights.reduce((a, b) => a + b, 0) || 1;
+
+    function set(v) {
+        v = Math.min(1, Math.max(0, v));
+        const spine = SPINE_END * v;
+        // The edge leads early in the turn, then the curl relaxes
+        const bend = MAX_BEND * Math.sin(Math.PI * Math.pow(v, 0.72));
+        let total = 0;
+        let prevShade = null;
+
+        strips.forEach((strip, i) => {
+            const a = i === 0 ? spine : -bend * weights[i] / wSum;
+            total += a;
+            strip.style.transform = `rotateY(${a.toFixed(2)}deg)`;
+            // Shade blends smoothly from the previous strip so no bands show
+            const s = (0.03 + Math.abs(Math.sin(total * Math.PI / 180)) * 0.42).toFixed(3);
+            const from = prevShade === null ? s : prevShade;
+            shades[i].style.background =
+                `linear-gradient(90deg, rgba(30,12,4,${from}), rgba(30,12,4,${s}))`;
+            prevShade = s;
+        });
+
+        root.style.filter = v > 0.02
+            ? `drop-shadow(${(14 * Math.sin(Math.PI * v)).toFixed(1)}px 8px 14px rgba(0,0,0,${(0.4 * Math.sin(Math.PI * v)).toFixed(2)}))`
+            : "none";
+    }
+
+    set(0);
+    return { el: root, set };
 }
 
-function turnTo(targetPage) {
+const easeInOut = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
-    if (!archivesOpen || isTurning) return;
-    if (targetPage < 0 || targetPage >= pages.length) return;
-    if (targetPage === currentPage) return;
+// Start a turn toward targetPage. Returns a controller driven by
+// progress p (0 = not turned, 1 = turn complete), for buttons and drags.
+function beginTurn(targetPage) {
+
+    if (!archivesOpen || isTurning) return null;
+    if (targetPage < 0 || targetPage >= pages.length) return null;
+    if (targetPage === currentPage) return null;
 
     const forward = targetPage > currentPage;
+    const fromPage = currentPage;
     const oldPage = pages[currentPage];
 
     playPageTurnSound();
@@ -130,135 +227,182 @@ function turnTo(targetPage) {
     book.classList.add("leaf-mode");
     book.classList.remove("turn-next", "turn-prev");
 
-    if (reduceMotion || typeof oldPage.animate !== "function") {
+    if (reduceMotion || !window.requestAnimationFrame) {
         currentPage = targetPage;
         updateBook();
-        return;
+        return null;
     }
 
     isTurning = true;
 
-    // Freeze the current page as a leaf before the layout changes
-    const leaf = makeLeafClone(oldPage);
-
-    currentPage = targetPage;
-    updateBook();
-
-    const newPage = pages[currentPage];
-    const cleanup = [leaf];
-
-    // Wider pages need a farther camera so the leaf doesn't balloon out of the book
-    const persp = Math.round(Math.max(1600, oldPage.offsetWidth * 3.4)) + "px";
+    const cleanup = [];
+    let curl;
+    let cast;
+    let hidden = null;
 
     if (forward) {
-        // The current page lifts from its right edge and turns over the spine,
-        // revealing the next page beneath it.
-        book.appendChild(leaf);
-        const shade = addOverlay(leaf, "leaf-shade");
-        const cast = addOverlay(newPage, "leaf-cast");
-        cleanup.push(cast);
-
-        leaf.animate([
-            { transform: `perspective(${persp}) rotateY(0deg)`, boxShadow: "0 8px 20px rgba(0,0,0,.2)" },
-            { transform: `perspective(${persp}) rotateY(-12deg)`, offset: .18 },
-            { transform: `perspective(${persp}) rotateY(-55deg)`, boxShadow: "18px 10px 40px rgba(0,0,0,.45)", offset: .6 },
-            { transform: `perspective(${persp}) rotateY(-91deg)`, boxShadow: "30px 10px 50px rgba(0,0,0,.0)" }
-        ], { duration: LEAF_MS, easing: LEAF_EASE, fill: "forwards" });
-
-        shade.animate([
-            { opacity: 0 },
-            { opacity: .15, offset: .2 },
-            { opacity: .55 }
-        ], { duration: LEAF_MS, easing: LEAF_EASE, fill: "forwards" });
-
-        const castAnim = cast.animate([
-            { opacity: .75, transform: "translateX(0)" },
-            { opacity: .45, transform: "translateX(-35%)", offset: .6 },
-            { opacity: 0, transform: "translateX(-80%)" }
-        ], { duration: LEAF_MS, easing: LEAF_EASE, fill: "forwards" });
-
-        castAnim.onfinish = () => finishTurn(cleanup);
-
+        // Curl a copy of the current page away, revealing the next page
+        curl = buildCurl(oldPage);
+        currentPage = targetPage;
+        updateBook();
+        book.appendChild(curl.el);
+        cast = addOverlay(pages[currentPage], "leaf-cast");
     } else {
-        // The previous page comes back out of the spine and settles
-        // over the current page, which stays visible underneath.
-        leaf.classList.add("codex-leaf-under");
-        book.insertBefore(leaf, book.firstChild);
-        const under = addOverlay(leaf, "leaf-cast leaf-cast-under");
-        const shade = addOverlay(newPage, "leaf-shade");
-        cleanup.push(shade);
+        // The previous page curls back out of the spine over the current one
+        const under = makeLeafClone(oldPage);
+        under.classList.add("codex-leaf-static");
+        currentPage = targetPage;
+        updateBook();
+        hidden = pages[currentPage];
+        curl = buildCurl(hidden);
+        hidden.style.visibility = "hidden";
+        book.appendChild(under);
+        book.appendChild(curl.el);
+        cast = addOverlay(under, "leaf-cast");
+        cleanup.push(under);
+    }
+    cleanup.push(curl.el, cast);
 
-        newPage.style.zIndex = "3";
+    let progress = 0;
+    let raf = 0;
+    let done = false;
 
-        under.animate([
-            { opacity: 0 },
-            { opacity: .7 }
-        ], { duration: LEAF_MS, easing: LEAF_EASE, fill: "forwards" });
-
-        shade.animate([
-            { opacity: .55 },
-            { opacity: .2, offset: .6 },
-            { opacity: 0 }
-        ], { duration: LEAF_MS, easing: LEAF_EASE, fill: "forwards" });
-
-        const pageAnim = newPage.animate([
-            { transform: `perspective(${persp}) rotateY(-91deg)`, boxShadow: "30px 10px 50px rgba(0,0,0,0)" },
-            { transform: `perspective(${persp}) rotateY(-50deg)`, boxShadow: "18px 10px 40px rgba(0,0,0,.45)", offset: .45 },
-            { transform: `perspective(${persp}) rotateY(-8deg)`, offset: .85 },
-            { transform: `perspective(${persp}) rotateY(0deg)`, boxShadow: "0 10px 30px rgba(0,0,0,.45)" }
-        ], { duration: LEAF_MS, easing: LEAF_EASE });
-
-        pageAnim.onfinish = () => {
-            newPage.style.zIndex = "";
-            finishTurn(cleanup);
-        };
+    function set(p) {
+        progress = Math.min(1, Math.max(0, p));
+        const v = forward ? progress : 1 - progress;
+        curl.set(v);
+        cast.style.opacity = (0.7 * (1 - v) * Math.min(1, v * 6)).toFixed(3);
     }
 
-    // Safety net if an animation is interrupted (tab hidden, etc.)
-    setTimeout(() => {
-        if (isTurning) {
-            newPage.style.zIndex = "";
-            finishTurn(cleanup);
+    function teardown(commit) {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        cleanup.forEach((el) => el && el.remove());
+        if (hidden) hidden.style.visibility = "";
+        if (!commit) {
+            currentPage = fromPage;
+            updateBook();
         }
-    }, LEAF_MS + 600);
+        isTurning = false;
+    }
+
+    function end(commit, duration, ease) {
+        const from = progress;
+        const to = commit ? 1 : 0;
+        const ms = Math.max(160, (duration || LEAF_MS) * Math.abs(to - from));
+        const fn = ease || easeOut;
+        const start = performance.now();
+
+        function frame(now) {
+            const t = Math.min(1, (now - start) / ms);
+            set(from + (to - from) * fn(t));
+            if (t < 1) raf = requestAnimationFrame(frame);
+            else teardown(commit);
+        }
+        raf = requestAnimationFrame(frame);
+
+        // Safety net if frames stop (tab hidden, WebView paused)
+        setTimeout(() => teardown(commit), ms + 700);
+    }
+
+    set(0);
+    return { set, end, forward };
+}
+
+function turnTo(targetPage) {
+    const turn = beginTurn(targetPage);
+    if (turn) turn.end(true, LEAF_MS, easeInOut);
 }
 
 // NEXT
 
 nextBtn.addEventListener("click", () => {
-    turnTo(currentPage + 1);
+    if (!isTurning && currentPage < pages.length - 1) turnTo(currentPage + 1);
 });
 
 
 // PREVIOUS
 
 prevBtn.addEventListener("click", () => {
-    turnTo(currentPage - 1);
+    if (!isTurning && currentPage > 0) turnTo(currentPage - 1);
 });
 
 
-// SWIPE (mobile)
+// DRAG TO TURN (mobile): the page follows the finger
 
 let touchStartX = 0;
 let touchStartY = 0;
-let touchTracking = false;
+let touchLastX = 0;
+let touchLastT = 0;
+let touchVel = 0;
+let touchMode = null;   // null | "drag" | "scroll"
+let dragTurn = null;
 
 book.addEventListener("touchstart", (event) => {
-    if (!archivesOpen || event.touches.length !== 1) return;
-    touchStartX = event.touches[0].clientX;
+    if (!archivesOpen || isTurning || event.touches.length !== 1) {
+        touchMode = "scroll";
+        return;
+    }
+    touchStartX = touchLastX = event.touches[0].clientX;
     touchStartY = event.touches[0].clientY;
-    touchTracking = true;
+    touchLastT = performance.now();
+    touchVel = 0;
+    touchMode = null;
+    dragTurn = null;
 }, { passive: true });
 
-book.addEventListener("touchend", (event) => {
-    if (!touchTracking) return;
-    touchTracking = false;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - touchStartX;
-    const dy = touch.clientY - touchStartY;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    turnTo(dx < 0 ? currentPage + 1 : currentPage - 1);
-}, { passive: true });
+book.addEventListener("touchmove", (event) => {
+    if (touchMode === "scroll") return;
+    const t = event.touches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+
+    if (touchMode === null) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dx) < Math.abs(dy) * 1.3) {
+            touchMode = "scroll";
+            return;
+        }
+        const target = dx < 0 ? currentPage + 1 : currentPage - 1;
+        dragTurn = beginTurn(target);
+        if (!dragTurn) {
+            touchMode = "scroll";
+            return;
+        }
+        touchMode = "drag";
+    }
+
+    event.preventDefault();
+
+    const now = performance.now();
+    const dt = Math.max(1, now - touchLastT);
+    touchVel = (t.clientX - touchLastX) / dt;   // px per ms
+    touchLastX = t.clientX;
+    touchLastT = now;
+
+    const width = book.offsetWidth || 360;
+    const dist = dragTurn.forward ? -dx : dx;
+    dragTurn.set(dist / (width * 0.85));
+}, { passive: false });
+
+function endDrag() {
+    if (touchMode !== "drag" || !dragTurn) {
+        touchMode = null;
+        return;
+    }
+    const width = book.offsetWidth || 360;
+    const dist = dragTurn.forward ? touchStartX - touchLastX : touchLastX - touchStartX;
+    const flick = dragTurn.forward ? -touchVel : touchVel;
+    const p = dist / (width * 0.85);
+    const commit = p > 0.33 || (flick > 0.45 && p > 0.06);
+    dragTurn.end(commit, LEAF_MS * 0.8, easeOut);
+    dragTurn = null;
+    touchMode = null;
+}
+
+book.addEventListener("touchend", endDrag, { passive: true });
+book.addEventListener("touchcancel", endDrag, { passive: true });
 
 // =========================
 // CODEX CONTENTS
