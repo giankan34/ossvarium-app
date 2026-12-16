@@ -1021,3 +1021,80 @@ body{
 body.archives-open #contentsBtn{
     display:block;
 }
+
+/* =========================
+   NATURAL PAGE TURN (leaf engine)
+========================= */
+
+.book.leaf-mode{
+    perspective:none;
+}
+
+.book.leaf-mode .page.active{
+    animation:none;
+}
+
+.codex-leaf{
+    display:block !important;
+    position:absolute;
+    margin:0 !important;
+    z-index:4;
+    pointer-events:none;
+    transform-origin:left center;
+    backface-visibility:hidden;
+    will-change:transform;
+}
+
+.codex-leaf-under{
+    z-index:1;
+}
+
+.page.active{
+    position:relative;
+    z-index:2;
+}
+
+.leaf-shade,
+.leaf-cast{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    z-index:5;
+}
+
+/* Page darkens as it bends away from the light */
+.leaf-shade{
+    opacity:0;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(30,12,4,.55) 0%,
+            rgba(30,12,4,.25) 35%,
+            rgba(30,12,4,.05) 75%,
+            rgba(255,235,190,.10) 100%
+        );
+}
+
+/* Shadow the turning leaf casts on the page beneath */
+.leaf-cast{
+    opacity:0;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(20,8,2,0) 0%,
+            rgba(20,8,2,.18) 55%,
+            rgba(20,8,2,.45) 100%
+        );
+}
+
+.leaf-cast-under{
+    background:rgba(20,8,2,.35);
+}
+
+@media (prefers-reduced-motion: reduce){
+    .codex-leaf,
+    .leaf-shade,
+    .leaf-cast{
+        display:none !important;
+    }
+}
