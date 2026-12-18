@@ -1545,15 +1545,62 @@
             });
         });
 
-        // Shuffle playlist for genuine 24/7 radio feel
-        for (let i = currentPlaylist.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [currentPlaylist[i], currentPlaylist[j]] = [currentPlaylist[j], currentPlaylist[i]];
+        // Smart shuffle for genuine 24/7 radio feel (no same artist back-to-back)
+        currentPlaylist = smartShuffle(currentPlaylist);
+    }
+
+    // Smart shuffle: random order, but never two tracks of the same artist in a row when avoidable.
+    // avoidArtist = artist of the track that just played (so a new round doesn't repeat it either).
+    function smartShuffle(list, avoidArtist) {
+        const norm = s => String(s || "").trim().toLowerCase();
+        const groups = new Map();
+        list.forEach(t => {
+            const k = norm(t.artist);
+            if (!groups.has(k)) groups.set(k, []);
+            groups.get(k).push(t);
+        });
+        groups.forEach(arr => {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+        });
+        const out = [];
+        let last = norm(avoidArtist);
+        let remaining = list.length;
+        while (remaining > 0) {
+            const keys = [...groups.keys()].filter(k => groups.get(k).length > 0);
+            let candidates = keys.filter(k => k !== last);
+            if (candidates.length === 0) candidates = keys;
+            // If one artist holds more than half of what's left, it must go now or it will clump at the end
+            const maxKey = candidates.reduce((a, b) => groups.get(b).length > groups.get(a).length ? b : a);
+            let pick;
+            if (groups.get(maxKey).length * 2 > remaining) {
+                pick = maxKey;
+            } else {
+                const total = candidates.reduce((s, k) => s + groups.get(k).length, 0);
+                let r = Math.random() * total;
+                pick = candidates[candidates.length - 1];
+                for (const k of candidates) {
+                    r -= groups.get(k).length;
+                    if (r < 0) { pick = k; break; }
+                }
+            }
+            out.push(groups.get(pick).pop());
+            last = pick;
+            remaining--;
         }
+        return out;
     }
 
        async function loadTrack(index, playImmediate = true) {
         if (!currentPlaylist.length) return;
+        // End of the round: reshuffle, without repeating the artist that just played
+        if (index >= currentPlaylist.length && currentPlaylist.length > 1) {
+            const lastTrack = currentPlaylist[currentTrackIndex];
+            currentPlaylist = smartShuffle(currentPlaylist, lastTrack ? lastTrack.artist : "");
+            index = 0;
+        }
         currentTrackIndex = (index + currentPlaylist.length) % currentPlaylist.length;
         const track = currentPlaylist[currentTrackIndex];
 
@@ -1787,10 +1834,8 @@
         }
 
         if (filtered.length > 0) {
-            for (let i = filtered.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
-            }
+            const playingNow = currentPlaylist[currentTrackIndex];
+            filtered = smartShuffle(filtered, playingNow ? playingNow.artist : "");
             currentPlaylist = filtered;
             currentTrackIndex = 0;
             

@@ -278,7 +278,13 @@
 
     function playNext() {
         if (!playlist || playlist.length === 0) return;
-        const nextIdx = (currentIndex + 1) % playlist.length;
+        let nextIdx = currentIndex + 1;
+        if (nextIdx >= playlist.length) {
+            // End of the round: new smart shuffle, without repeating the artist that just played
+            playlist = smartShuffle(playlist, currentTrack ? currentTrack.artist : "");
+            saveOrder();
+            nextIdx = 0;
+        }
         loadTrack(nextIdx, true);
     }
 
@@ -442,6 +448,79 @@
         document.addEventListener("touchstart", onFirstGesture, { once: true, passive: true });
     }
 
+    // Smart shuffle: random order, but never two tracks of the same artist in a row when avoidable.
+    // avoidArtist = artist of the track that just played (so a new round doesn't repeat it either).
+    function smartShuffle(list, avoidArtist) {
+        const norm = s => String(s || "").trim().toLowerCase();
+        const groups = new Map();
+        list.forEach(t => {
+            const k = norm(t.artist);
+            if (!groups.has(k)) groups.set(k, []);
+            groups.get(k).push(t);
+        });
+        groups.forEach(arr => {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+        });
+        const out = [];
+        let last = norm(avoidArtist);
+        let remaining = list.length;
+        while (remaining > 0) {
+            const keys = [...groups.keys()].filter(k => groups.get(k).length > 0);
+            let candidates = keys.filter(k => k !== last);
+            if (candidates.length === 0) candidates = keys;
+            // If one artist holds more than half of what's left, it must go now or it will clump at the end
+            const maxKey = candidates.reduce((a, b) => groups.get(b).length > groups.get(a).length ? b : a);
+            let pick;
+            if (groups.get(maxKey).length * 2 > remaining) {
+                pick = maxKey;
+            } else {
+                const total = candidates.reduce((s, k) => s + groups.get(k).length, 0);
+                let r = Math.random() * total;
+                pick = candidates[candidates.length - 1];
+                for (const k of candidates) {
+                    r -= groups.get(k).length;
+                    if (r < 0) { pick = k; break; }
+                }
+            }
+            out.push(groups.get(pick).pop());
+            last = pick;
+            remaining--;
+        }
+        return out;
+    }
+
+    const ORDER_KEY = "ossvarium_catacomb_order";
+    const trackKey = t => `${String(t.artist || "").trim().toLowerCase()}::${String(t.title || "").trim().toLowerCase()}`;
+
+    function saveOrder() {
+        try { localStorage.setItem(ORDER_KEY, JSON.stringify(playlist.map(trackKey))); } catch (e) {}
+    }
+
+    // Keep the same shuffled order while moving between pages; reshuffle only if the catalog changed
+    function restoreOrShuffle(tracks) {
+        let ordered = null;
+        try {
+            const saved = JSON.parse(localStorage.getItem(ORDER_KEY) || "null");
+            if (Array.isArray(saved) && saved.length === tracks.length) {
+                const byKey = new Map(tracks.map(t => [trackKey(t), t]));
+                const list = saved.map(k => byKey.get(k));
+                if (list.every(Boolean) && new Set(saved).size === saved.length) ordered = list;
+            }
+        } catch (e) {}
+        const result = ordered || smartShuffle(tracks, currentTrack ? currentTrack.artist : "");
+        playlist = result;
+        if (!ordered) saveOrder();
+        // Point at the track that is playing now (it may have come from radio.html)
+        if (currentTrack) {
+            const idx = result.findIndex(t => trackKey(t) === trackKey(currentTrack));
+            currentIndex = idx >= 0 ? idx : -1;
+        }
+        return result;
+    }
+
     async function fetchPlaylist() {
         try {
             let res = await fetch("/api/approved-relics");
@@ -475,7 +554,7 @@
                 });
             }
 
-            playlist = tracks;
+            playlist = restoreOrShuffle(tracks);
 
             // Proactively prefetch the first 2 tracks for immediate responsive playback
             if (playlist.length > 0) {
