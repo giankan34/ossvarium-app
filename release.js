@@ -138,6 +138,12 @@ if (!visitedReleases.includes(releaseId)) {
         document.title = `${release.artist || "Artist"} – ${release.release || "Release"} | OSSVARIUM`;
     }
 
+            const canonicalRelicId = String(release.relicId || "").trim().toUpperCase();
+        if (/^OSV-\d{1,8}$/.test(canonicalRelicId)) {
+            setOssvariumCanonical(`https://ossvarium.com/release.html?id=${encodeURIComponent(canonicalRelicId)}`);
+        }
+
+
 
     releasePage.innerHTML =
 
@@ -2584,4 +2590,15 @@ function handleDeepLinkedTrack() {
     } catch (e) {
         console.warn("Deep link track navigation notice:", e);
     }
+}
+
+function setOssvariumCanonical(url) {
+    if (!url) return;
+    let link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+        link = document.createElement("link");
+        link.rel = "canonical";
+        document.head.appendChild(link);
+    }
+    link.href = url;
 }

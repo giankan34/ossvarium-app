@@ -459,6 +459,11 @@ if (artistMerchLink && artistName) {
         artistReleases[0];
 
                 document.title = `${artist.artist || artistName} | OSSVARIUM`;
+                                const canonicalArtistName = String(artist.artist || artistName || "").trim();
+                if (canonicalArtistName) {
+                    setOssvariumCanonical(`https://ossvarium.com/artist.html?artist=${encodeURIComponent(canonicalArtistName)}`);
+                }
+
 
 
         const artistPhotos = extractArtistPhotos(artist);
@@ -1210,4 +1215,15 @@ function initializeArtistGuestbook(artistName) {
             }
         });
     }
+}
+
+function setOssvariumCanonical(url) {
+    if (!url) return;
+    let link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+        link = document.createElement("link");
+        link.rel = "canonical";
+        document.head.appendChild(link);
+    }
+    link.href = url;
 }
