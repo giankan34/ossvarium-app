@@ -16,8 +16,13 @@
     let userWantsPlaying = false;
     let floatingDismissed = false;
 
-    // Cache for resolved streaming presigned URLs
+    // Cache for resolved streaming presigned URLs (the server's links expire after 5 minutes)
     const streamUrlCache = new Map();
+    const URL_TTL = 4 * 60 * 1000;
+    let pendingSeek = 0;
+    const isSignedUrl = u => /[?&](X-Amz-|Expires=|Signature=)/.test(String(u || ""));
+    const sourceOf = t => (t && (t.path || t.audio)) || "";
+    const cacheKeyOf = t => `${t.relicId || ""}::${t.title || ""}::${sourceOf(t)}`;
 
     // Helper: read state from localStorage (persistent in Pi Browser WebView) with sessionStorage fallback
     function getSavedState() {
@@ -51,13 +56,14 @@
     // Helper: resolve streaming presigned URL for protected uploads with in-memory caching
     async function resolveAudioUrl(track) {
         if (!track || !track.audio) return "";
-        let url = track.audio;
+        let url = sourceOf(track);
         if (url.startsWith("http://") || url.startsWith("https://")) {
             return url;
         }
-        const cacheKey = `${track.relicId || ""}::${track.title || ""}::${url}`;
-        if (streamUrlCache.has(cacheKey)) {
-            return streamUrlCache.get(cacheKey);
+        const cacheKey = cacheKeyOf(track);
+        const cached = streamUrlCache.get(cacheKey);
+        if (cached && Date.now() - cached.t < URL_TTL) {
+            return cached.url;
         }
         if (url.startsWith("uploads/")) {
             try {
@@ -67,7 +73,7 @@
                 if (res.ok) {
                     const data = await res.json();
                     if (data.audioUrl) {
-                        streamUrlCache.set(cacheKey, data.audioUrl);
+                        streamUrlCache.set(cacheKey, { url: data.audioUrl, t: Date.now() });
                         return data.audioUrl;
                     }
                 }
@@ -79,7 +85,7 @@
     }
 
     function prefetchTrackAudio(track) {
-        if (!track || !track.audio || !track.audio.startsWith("uploads/")) return;
+        if (!track || !sourceOf(track).startsWith("uploads/")) return;
         resolveAudioUrl(track).catch(() => {});
     }
 
@@ -254,25 +260,96 @@
             userWantsPlaying = false;
             globalAudio.pause();
         } else {
-            userWantsPlaying = true;
-            if (!currentTrack && playlist.length > 0) {
-                await loadTrack(0, true);
+            await startPlayback();
+        }
+    }
+
+    // Find the same track in the freshly loaded playlist (it keeps the original storage path)
+    function findInPlaylist(track) {
+        if (!track || !playlist.length) return null;
+        const k = trackKey(track);
+        const title = String(track.title || "").trim().toLowerCase();
+        return playlist.find(t => trackKey(t) === k) ||
+            (track.relicId ? playlist.find(t => t.relicId === track.relicId && String(t.title || "").trim().toLowerCase() === title) : null) ||
+            null;
+    }
+
+    // The current link is missing, broken or older than the server's expiry
+    function needsFreshUrl() {
+        if (!globalAudio || !currentTrack) return true;
+        const src = globalAudio.src || "";
+        if (!src || src.endsWith("#") || globalAudio.error || src.includes("/uploads/")) return true;
+        return isSignedUrl(src) && Date.now() - (currentTrack.urlAt || 0) > URL_TTL;
+    }
+
+    // Ask the server for a new link for the current track; "" if the track can't be found
+    async function refreshCurrentUrl() {
+        const t = currentTrack;
+        if (!t) return "";
+        if (!t.path) {
+            if (t.audio && !/^https?:/.test(t.audio)) t.path = t.audio;
+            else {
+                const m = findInPlaylist(t);
+                if (m && m.path) t.path = m.path;
+            }
+        }
+        if (!t.path) return (t.audio && !isSignedUrl(t.audio)) ? t.audio : "";
+        streamUrlCache.delete(cacheKeyOf(t));
+        const url = await resolveAudioUrl(t);
+        if (!url || url.startsWith("uploads/")) return "";
+        t.audio = url;
+        t.urlAt = Date.now();
+        return url;
+    }
+
+    function seekWhenReady(pos) {
+        if (!pos || !globalAudio) return;
+        globalAudio.addEventListener("loadedmetadata", () => {
+            try { globalAudio.currentTime = pos; } catch (e) {}
+        }, { once: true });
+    }
+
+    // Start (or resume) playback, renewing an expired link first
+    async function startPlayback(allowRetry = true) {
+        if (!globalAudio) initAudio();
+        userWantsPlaying = true;
+        const playBtn = document.getElementById("floatingPlayBtn");
+        if (!currentTrack) {
+            if (playlist.length > 0) await loadTrack(0, true);
+            return;
+        }
+        if (needsFreshUrl()) {
+            const pos = pendingSeek || (globalAudio.src ? globalAudio.currentTime : 0) || 0;
+            const url = await refreshCurrentUrl();
+            if (!url) {
+                // The saved track is no longer in the catalog: start the Radio fresh
+                if (playlist.length > 0) await loadTrack(Math.max(0, currentIndex), true);
                 return;
             }
-            if (currentTrack && (!globalAudio.src || globalAudio.src === "" || globalAudio.src.endsWith("#") || globalAudio.error || globalAudio.src.includes("/uploads/"))) {
-                const streamUrl = await resolveAudioUrl(currentTrack);
-                globalAudio.src = streamUrl;
-                currentTrack.audio = streamUrl;
-            }
-            try {
-                await globalAudio.play();
-                isPlaying = true;
-                updatePlayBtnUI(true);
-            } catch (e) {
-                console.warn("Audio play blocked or error:", e);
+            globalAudio.src = url;
+            seekWhenReady(pos);
+            pendingSeek = 0;
+            saveState({ track: currentTrack });
+        }
+        try {
+            await globalAudio.play();
+            isPlaying = true;
+            updatePlayBtnUI(true);
+        } catch (e) {
+            updatePlayBtnUI(false);
+            if (e && e.name === "NotAllowedError") {
+                console.warn("Audio play blocked until a tap:", e);
                 if (playBtn) playBtn.classList.add("needs-gesture");
                 enableGestureResume();
+                return;
             }
+            console.warn("Audio play error, renewing link:", e);
+            if (allowRetry) {
+                currentTrack.urlAt = 0;
+                if (globalAudio) globalAudio.removeAttribute("src");
+                return startPlayback(false);
+            }
+            if (playBtn) playBtn.classList.add("needs-gesture");
         }
     }
 
@@ -317,7 +394,10 @@
         }
 
         globalAudio.src = playUrl;
+        if (!currentTrack.path && !/^https?:/.test(currentTrack.audio || "")) currentTrack.path = currentTrack.audio;
         currentTrack.audio = playUrl;
+        currentTrack.urlAt = Date.now();
+        pendingSeek = 0;
         saveState({ track: currentTrack, currentIndex: currentIndex });
 
         // Proactively prefetch the NEXT track into cache so skipping is instant
@@ -387,10 +467,13 @@
         globalAudio.preload = "auto";
 
         globalAudio.addEventListener("play", () => {
-            isPlaying = true;
             userWantsPlaying = true;
-            updatePlayBtnUI(true);
             showBar();
+        });
+
+        globalAudio.addEventListener("playing", () => {
+            isPlaying = true;
+            updatePlayBtnUI(true);
             saveState();
         });
 
@@ -402,9 +485,11 @@
 
         globalAudio.addEventListener("error", () => {
             console.warn("Global audio element error");
+            isPlaying = false;
+            updatePlayBtnUI(false);
             if (currentTrack) {
-                const cacheKey = `${currentTrack.relicId || ""}::${currentTrack.title || ""}::${currentTrack.audio || ""}`;
-                streamUrlCache.delete(cacheKey);
+                streamUrlCache.delete(cacheKeyOf(currentTrack));
+                currentTrack.urlAt = 0;
             }
         });
 
@@ -436,10 +521,7 @@
     function enableGestureResume() {
         const onFirstGesture = () => {
             if (globalAudio && userWantsPlaying && globalAudio.paused) {
-                globalAudio.play().then(() => {
-                    isPlaying = true;
-                    updatePlayBtnUI(true);
-                }).catch(e => console.warn(e));
+                startPlayback().catch(e => console.warn(e));
             }
             document.removeEventListener("click", onFirstGesture);
             document.removeEventListener("touchstart", onFirstGesture);
@@ -544,6 +626,7 @@
                                     title: t.title || "Unknown Track",
                                     artist: r.artist || "Underground Artist",
                                     audio: t.audio,
+                                    path: t.audio,
                                     cover: r.cover_image || r.cover || "images/ui/ossvarium-crest.png",
                                     relicId: r.relic_id || r.id || "",
                                     supportPi: t.support_pi || r.support_pi || 0
@@ -582,8 +665,10 @@
             updateTrackUI(currentTrack);
             initAudio();
 
-            // Set source
-            if (currentTrack.audio && !currentTrack.audio.startsWith("uploads/")) {
+            // Set source (an expired link is renewed on play)
+            const savedFresh = currentTrack.audio && !currentTrack.audio.startsWith("uploads/") &&
+                !(isSignedUrl(currentTrack.audio) && Date.now() - (currentTrack.urlAt || 0) > URL_TTL);
+            if (savedFresh) {
                 globalAudio.src = currentTrack.audio;
             }
 
@@ -592,6 +677,12 @@
             if (saved.isPlaying && elapsed < 1800) {
                 userWantsPlaying = true;
                 const resumeTime = Math.max(0, (saved.currentTime || 0) + Math.min(elapsed, 2));
+                if (!savedFresh) {
+                    // Link expired: renew it once the catalog is loaded, then resume
+                    pendingSeek = resumeTime;
+                    fetchPlaylist().then(() => startPlayback());
+                    return;
+                }
                 try { globalAudio.currentTime = resumeTime; } catch (e) {}
 
                 // Attempt auto-resume

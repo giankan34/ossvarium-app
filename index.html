@@ -128,7 +128,9 @@
 (function(){var g=document.getElementById('ossGate');if(!g)return;
 var skip=false;try{var q=new URLSearchParams(location.search);if(q.has('admin')||q.get('gate')==='0')skip=true;
  if(sessionStorage.getItem('ossvarium_gate_seen'))skip=true;
- var st=JSON.parse(localStorage.getItem('ossvarium_catacomb_radio')||'null');if(st&&st.isPlaying&&Date.now()-(st.timestamp||0)<1800000)skip=true;}catch(e){}
+}catch(e){}
+// The gate shows on every new visit: the Radio waits for the visitor's choice instead of auto-resuming behind it
+if(!skip){try{var st=JSON.parse(localStorage.getItem('ossvarium_catacomb_radio')||'null');if(st&&st.isPlaying){st.isPlaying=false;localStorage.setItem('ossvarium_catacomb_radio',JSON.stringify(st));}sessionStorage.removeItem('ossvarium_catacomb_radio');}catch(e){}}
 if(skip){g.remove();return;}
 var root=document.documentElement,ov=root.style.overflow;root.style.overflow='hidden';
 var scene=g.querySelector('.g-scene'),cv=g.querySelector('.g-fire:not(.g-back)'),cx=cv.getContext('2d'),cb0=g.querySelector('.g-back'),cb=cb0.getContext('2d');
