@@ -181,8 +181,15 @@ if(still){for(var n=0;n<40;n++)frame(performance.now()+n*16);}else requestAnimat
 var creak=new Audio('images/gate/door-gate.mp3');creak.preload='auto';creak.volume=.9;
 function enter(sound){if(g.classList.contains('opening'))return;
  try{sessionStorage.setItem('ossvarium_gate_seen','1');}catch(e){}
- if(sound){try{creak.currentTime=0;creak.play().catch(function(){});}catch(e){}
-   var p=document.getElementById('floatingPlayBtn');if(p&&p.textContent.indexOf('❚')<0)p.click();}
+ if(sound){var R=window.OssvariumRadio,p=document.getElementById('floatingPlayBtn');
+   if(R&&R.primeForGate&&!(p&&p.textContent.indexOf('❚')>=0)){
+     // unlock the player on this tap; the music starts once the thud of the door has faded (~3.3s)
+     R.primeForGate();var done=false,go=function(){if(done)return;done=true;R.startAfterGate(1500);};
+     creak.addEventListener('timeupdate',function(){if(creak.currentTime>=3.3)go();});
+     creak.addEventListener('ended',go,{once:true});setTimeout(go,4500);
+     try{creak.currentTime=0;creak.play().catch(function(){setTimeout(go,2600);});}catch(e){setTimeout(go,2600);}
+   }else{try{creak.currentTime=0;creak.play().catch(function(){});}catch(e){}
+     if(p&&p.textContent.indexOf('❚')<0)p.click();}}
  opening=true;g.classList.add('opening');setTimeout(function(){g.classList.add('gone');root.style.overflow=ov;},2500);setTimeout(function(){alive=false;g.remove();},3300);}
 requestAnimationFrame(function(){g.classList.add('approach')});
 g.querySelector('.g-enter').addEventListener('click',function(){enter(true)});
@@ -775,7 +782,7 @@ window.addEventListener(
 );
 </script>
 
-<script src="catacomb-player.js?v=2"></script>
+<script src="catacomb-player.js?v=3"></script>
 
 
 </body>

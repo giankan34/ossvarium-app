@@ -16,6 +16,13 @@
     let userWantsPlaying = false;
     let floatingDismissed = false;
 
+    // Entry gate: the player is unlocked silently on the visitor's tap and the music starts after the door sound
+    const SILENT_CLIP = "data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+    let priming = false;
+    let gatePrep = null;
+    let fadeTimer = null;
+    let playlistReady = null;
+
     // Cache for resolved streaming presigned URLs (the server's links expire after 5 minutes)
     const streamUrlCache = new Map();
     const URL_TTL = 4 * 60 * 1000;
@@ -39,7 +46,7 @@
         try {
             const trackToSave = extra.track || currentTrack || getSavedState()?.track || null;
             if (!trackToSave) return;
-            const currentTime = globalAudio ? (globalAudio.currentTime || 0) : (extra.currentTime || 0);
+            const currentTime = (globalAudio && !priming) ? (globalAudio.currentTime || 0) : (extra.currentTime || 0);
             const state = {
                 isPlaying: isPlaying || userWantsPlaying,
                 currentIndex: currentIndex,
@@ -255,6 +262,8 @@
         if (!globalAudio) initAudio();
         const playBtn = document.getElementById("floatingPlayBtn");
         if (playBtn) playBtn.classList.remove("needs-gesture");
+        // A tap on play while the door is opening starts the music right away
+        if (priming) endPriming();
 
         if (isPlaying) {
             userWantsPlaying = false;
@@ -354,6 +363,7 @@
     }
 
     function playNext() {
+        if (priming) endPriming();
         if (!playlist || playlist.length === 0) return;
         let nextIdx = currentIndex + 1;
         if (nextIdx >= playlist.length) {
@@ -366,6 +376,7 @@
     }
 
     function playPrev() {
+        if (priming) endPriming();
         if (!playlist || playlist.length === 0) return;
         if (globalAudio && globalAudio.currentTime > 3) {
             globalAudio.currentTime = 0;
@@ -467,23 +478,27 @@
         globalAudio.preload = "auto";
 
         globalAudio.addEventListener("play", () => {
+            if (priming) return;
             userWantsPlaying = true;
             showBar();
         });
 
         globalAudio.addEventListener("playing", () => {
+            if (priming) return;
             isPlaying = true;
             updatePlayBtnUI(true);
             saveState();
         });
 
         globalAudio.addEventListener("pause", () => {
+            if (priming) return;
             isPlaying = false;
             updatePlayBtnUI(false);
             saveState();
         });
 
         globalAudio.addEventListener("error", () => {
+            if (priming) return;
             console.warn("Global audio element error");
             isPlaying = false;
             updatePlayBtnUI(false);
@@ -494,6 +509,7 @@
         });
 
         globalAudio.addEventListener("timeupdate", () => {
+            if (priming) return;
             const current = globalAudio.currentTime || 0;
             const duration = globalAudio.duration || 0;
             const fill = document.getElementById("floatingProgressFill");
@@ -503,6 +519,7 @@
         });
 
         globalAudio.addEventListener("ended", () => {
+            if (priming) return;
             playNext();
         });
 
@@ -513,6 +530,7 @@
         // Pause global radio player if another audio element on the page plays (e.g. preview in release.html)
         document.addEventListener("play", (e) => {
             if (e.target !== globalAudio && isPlaying) {
+                stopFade();
                 globalAudio.pause();
             }
         }, true);
@@ -680,7 +698,7 @@
                 if (!savedFresh) {
                     // Link expired: renew it once the catalog is loaded, then resume
                     pendingSeek = resumeTime;
-                    fetchPlaylist().then(() => startPlayback());
+                    loadPlaylistOnce().then(() => startPlayback());
                     return;
                 }
                 try { globalAudio.currentTime = resumeTime; } catch (e) {}
@@ -698,7 +716,7 @@
             }
         }
 
-        await fetchPlaylist();
+        await loadPlaylistOnce();
 
         // If no saved track was loaded, display the first track of playlist
         if (!currentTrack && playlist.length > 0) {
@@ -707,6 +725,110 @@
             updateTrackUI(currentTrack);
         }
     }
+
+    function loadPlaylistOnce() {
+        if (!playlistReady) playlistReady = fetchPlaylist();
+        return playlistReady;
+    }
+
+    function stopFade() {
+        if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+        if (globalAudio) { try { globalAudio.volume = 1; } catch (e) {} }
+    }
+
+    function fadeIn(ms) {
+        stopFade();
+        if (!globalAudio || !(ms > 0)) return;
+        const t0 = Date.now();
+        try { globalAudio.volume = 0; } catch (e) {}
+        fadeTimer = setInterval(() => {
+            const k = Math.min(1, (Date.now() - t0) / ms);
+            try { globalAudio.volume = k * k; } catch (e) {}
+            if (k >= 1) stopFade();
+        }, 40);
+    }
+
+    // Leave the silent "unlocked" state; the next play loads the real track
+    function endPriming() {
+        if (!priming) return;
+        priming = false;
+        gatePrep = null;
+        if (globalAudio) {
+            globalAudio.loop = false;
+            globalAudio.muted = false;
+            try { globalAudio.pause(); } catch (e) {}
+            globalAudio.removeAttribute("src");
+            try { globalAudio.load(); } catch (e) {}
+        }
+        if (currentTrack) currentTrack.urlAt = 0;
+        stopFade();
+    }
+
+    // Called on the visitor's tap (inside the gesture): unlock the player silently and get the track ready
+    function primeForGate() {
+        if (!globalAudio) initAudio();
+        if (isPlaying) return;
+        stopFade();
+        priming = true;
+        userWantsPlaying = true;
+        globalAudio.muted = true;
+        globalAudio.loop = true;
+        globalAudio.src = SILENT_CLIP;
+        try { const p = globalAudio.play(); if (p) p.catch(() => {}); } catch (e) {}
+        const prep = (async () => {
+            await loadPlaylistOnce();
+            if (!currentTrack && playlist.length > 0) { currentIndex = 0; currentTrack = playlist[0]; }
+            if (!currentTrack) return "";
+            updateTrackUI(currentTrack);
+            let url = await refreshCurrentUrl();
+            if (!url && playlist.length > 0) {
+                // The saved track is no longer in the catalog: take the next one in the Radio order
+                currentIndex = Math.max(0, currentIndex) % playlist.length;
+                currentTrack = playlist[currentIndex];
+                updateTrackUI(currentTrack);
+                url = await resolveAudioUrl(currentTrack);
+                if (!url || url.startsWith("uploads/")) return "";
+                currentTrack.audio = url;
+                currentTrack.urlAt = Date.now();
+            }
+            return url;
+        })();
+        gatePrep = prep;
+        prep.catch(() => {});
+    }
+
+    // Called when the door sound is over: the track starts from the beginning with a fade-in
+    async function startAfterGate(fadeMs = 1500) {
+        if (!priming || !gatePrep) return;
+        const prep = gatePrep;
+        let url = "";
+        try { url = await prep; } catch (e) {}
+        if (!priming || gatePrep !== prep) return; // the visitor already pressed play / next
+        if (!url) { endPriming(); return startPlayback(); }
+        globalAudio.loop = false;
+        globalAudio.src = url;      // still muted and "priming", so no UI flicker
+        priming = false;
+        gatePrep = null;
+        pendingSeek = 0;
+        try { globalAudio.volume = fadeMs > 0 ? 0 : 1; } catch (e) {}
+        globalAudio.muted = false;
+        saveState({ track: currentTrack, currentIndex: currentIndex, currentTime: 0 });
+        try {
+            await globalAudio.play();
+            isPlaying = true;
+            updatePlayBtnUI(true);
+            fadeIn(fadeMs);
+        } catch (e) {
+            stopFade();
+            updatePlayBtnUI(false);
+            console.warn("Audio play after the gate was blocked:", e);
+            const playBtn = document.getElementById("floatingPlayBtn");
+            if (playBtn) playBtn.classList.add("needs-gesture");
+            enableGestureResume();
+        }
+    }
+
+    window.OssvariumRadio = { primeForGate, startAfterGate };
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", init);
