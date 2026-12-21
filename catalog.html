@@ -160,6 +160,16 @@
       text-align: center;
       padding: 35px;
     }
+
+    .eras { display: flex; gap: 8px; flex-wrap: wrap; margin: -12px 0 28px; }
+    .era {
+      background: #170d0d; color: #cdb3a6; border: 1px solid #673030;
+      border-radius: 999px; padding: 9px 16px; font-family: Georgia, serif;
+      font-size: 14px; letter-spacing: 2px; cursor: pointer;
+    }
+    .era small { opacity: .6; margin-left: 6px; letter-spacing: 0; }
+    .era.on { background: #562020; color: #fff; border-color: #e23a3a; }
+    .era:disabled { opacity: .35; cursor: default; }
   </style>
 
 <link rel="stylesheet" href="catacomb-player.css?v=2">
@@ -191,6 +201,8 @@
     </select>
   </div>
 
+  <div class="eras" id="eras"></div>
+
   <p id="message">Loading the archive...</p>
   <div class="grid" id="catalog"></div>
 </main>
@@ -203,6 +215,52 @@
 
 <script>
   let allRelics = [];
+
+  const ERAS = [
+    ["80s", 1980, 1989],
+    ["90s", 1990, 1999],
+    ["2000s", 2000, 2009],
+    ["2010s", 2010, 2019],
+    ["2020s", 2020, 2029]
+  ];
+  const eraOf = year => {
+    const y = parseInt(year, 10);
+    const found = ERAS.find(([, from, to]) => y >= from && y <= to);
+    return found ? found[0] : "";
+  };
+  const eras = document.getElementById("eras");
+  let selectedEra = new URLSearchParams(location.search).get("era") || "";
+  if (!ERAS.some(([label]) => label === selectedEra)) selectedEra = "";
+
+  function renderEras() {
+    eras.replaceChildren();
+    const counts = {};
+    allRelics.forEach(relic => {
+      const era = eraOf(relic.release_year);
+      if (era) counts[era] = (counts[era] || 0) + 1;
+    });
+    [["ALL ERAS", "", allRelics.length], ...ERAS.map(([label]) => [label, label, counts[label] || 0])]
+      .forEach(([label, value, count]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "era" + (selectedEra === value ? " on" : "");
+        button.append(label);
+        const small = document.createElement("small");
+        small.textContent = count;
+        button.append(small);
+        button.disabled = !count;
+        button.addEventListener("click", () => {
+          selectedEra = value;
+          const url = new URL(location.href);
+          if (value) url.searchParams.set("era", value);
+          else url.searchParams.delete("era");
+          history.replaceState(null, "", url);
+          renderEras();
+          renderCatalog();
+        });
+        eras.append(button);
+      });
+  }
 
   const catalog = document.getElementById("catalog");
   const message = document.getElementById("message");
@@ -221,14 +279,17 @@
       const matchesGenre =
         !selectedGenre || relic.genre === selectedGenre;
 
-      return matchesSearch && matchesGenre;
+      const matchesEra =
+        !selectedEra || eraOf(relic.release_year) === selectedEra;
+
+      return matchesSearch && matchesGenre && matchesEra;
     });
 
     catalog.replaceChildren();
 
     message.textContent = filtered.length
       ? ""
-      : "No matching relics found.";
+      : (selectedEra ? "No relics from this era yet." : "No matching relics found.");
 
     filtered.forEach(relic => {
       const card = document.createElement("article");
@@ -304,6 +365,7 @@
         genre.append(option);
       });
 
+      renderEras();
       renderCatalog();
 
     } catch (error) {

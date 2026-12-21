@@ -1138,6 +1138,55 @@ async function loadNewRelics(){
 
 
 
+const OSSVARIUM_ERAS = [
+    ["80s", 1980, 1989, true],
+    ["90s", 1990, 1999, true],
+    ["2000s", 2000, 2009, true],
+    ["2010s", 2010, 2019, false],
+    ["2020s", 2020, 2029, false]
+];
+
+async function loadEraVault(){
+    const box = document.getElementById("eraVaultBox");
+    const track = document.getElementById("eraVaultTrack");
+    if(!box || !track) return;
+
+    try {
+        const releases = await loadOssvariumCatalog();
+        const relics = (releases || []).filter(item => item.status === "approved" && item.relicId);
+        if(!relics.length) return;
+
+        const esc = value => String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+
+        // Newest first: swiping right digs deeper into the past.
+        track.innerHTML = OSSVARIUM_ERAS.slice().reverse().map(([label, from, to, old], index) => {
+            const inEra = relics.filter(item => {
+                const year = parseInt(item.year, 10);
+                return year >= from && year <= to;
+            });
+            const count = inEra.length;
+            const covers = inEra.filter(item => item.cover).slice(0, 4)
+                .map(item => `<img src="${esc(item.cover)}" alt="" loading="lazy" decoding="async">`)
+                .join("");
+            const inner = `
+                <div class="ev-mosaic">${covers}</div>
+                ${old && count ? `<span class="ev-old">OLD RELICS</span>` : ""}
+                <div class="ev-txt"><b>${label}</b><span>${count ? count + (count > 1 ? " RELICS" : " RELIC") : "AWAITING RELICS"}</span></div>`;
+            return count
+                ? `<a class="ev-card" style="--d:${index * 0.8}s" href="catalog.html?era=${encodeURIComponent(label)}" aria-label="${label} relics">${inner}</a>`
+                : `<div class="ev-card empty" aria-label="${label}: awaiting relics">${inner}</div>`;
+        }).join("");
+
+        box.style.display = "block";
+    } catch (error) {
+        console.error("OSSVARIUM era vault error:", error);
+    }
+}
+
 async function loadReleaseOfTheDay(){
     const box = document.getElementById("releaseOfTheDay");
     if(!box) return;
@@ -1655,6 +1704,7 @@ loadArtists();
 loadCatacombMap();
 loadReleaseOfTheDay();
 loadNewRelics();
+loadEraVault();
 loadArtistOfTheDay();
 loadCatacombChallenge();
 loadCatacombStreak();
