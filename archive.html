@@ -39,6 +39,18 @@ rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="archive.css">
 
+<style>
+.archive-eras { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 18px auto 0; max-width: 600px; }
+.archive-era {
+    background: #170d0d; color: #cdb3a6; border: 1px solid #673030;
+    border-radius: 999px; padding: 9px 16px; font-family: Georgia, serif;
+    font-size: 14px; letter-spacing: 2px; cursor: pointer;
+}
+.archive-era small { opacity: .6; margin-left: 6px; letter-spacing: 0; }
+.archive-era.on { background: #562020; color: #fff; border-color: #e23a3a; }
+.archive-era:disabled { opacity: .35; cursor: default; }
+</style>
+
 <!-- Vercel Web Analytics -->
 <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -114,6 +126,8 @@ class="submission-box">
         box-sizing:border-box;
     ">
 
+    <div id="archiveEras" class="archive-eras"></div>
+
 </div>
 
 
@@ -125,6 +139,77 @@ class="submission-box">
 <script>
 
 let archiveCatalog = [];
+
+const ARCHIVE_ERAS = [
+    ["80s", 1980, 1989],
+    ["90s", 1990, 1999],
+    ["2000s", 2000, 2009],
+    ["2010s", 2010, 2019],
+    ["2020s", 2020, 2029]
+];
+
+function archiveEraOf(year) {
+    const y = parseInt(year, 10);
+    const found = ARCHIVE_ERAS.find(([, from, to]) => y >= from && y <= to);
+    return found ? found[0] : "";
+}
+
+let archiveEra = new URLSearchParams(location.search).get("era") || "";
+if (!ARCHIVE_ERAS.some(([label]) => label === archiveEra)) archiveEra = "";
+
+// Same genre regardless of capitals or extra spaces: "death metal" = "Death metal "
+function archiveGenreKey(genre) {
+    return String(genre || "").trim().replace(/\s+/g, " ").toLowerCase() || "unknown";
+}
+
+function renderArchiveEras() {
+    const box = document.getElementById("archiveEras");
+    box.replaceChildren();
+    const counts = {};
+    archiveCatalog.forEach(release => {
+        const era = archiveEraOf(release.year);
+        if (era) counts[era] = (counts[era] || 0) + 1;
+    });
+    [["ALL ERAS", "", archiveCatalog.length],
+     ...ARCHIVE_ERAS.map(([label]) => [label, label, counts[label] || 0])]
+    .forEach(([label, value, count]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "archive-era" + (archiveEra === value ? " on" : "");
+        button.append(label);
+        const small = document.createElement("small");
+        small.textContent = count;
+        button.append(small);
+        button.disabled = !count;
+        button.addEventListener("click", () => {
+            archiveEra = value;
+            const url = new URL(location.href);
+            if (value) url.searchParams.set("era", value);
+            else url.searchParams.delete("era");
+            history.replaceState(null, "", url);
+            renderArchiveEras();
+            applyArchiveFilters();
+        });
+        box.append(button);
+    });
+}
+
+function applyArchiveFilters() {
+    const query = document.getElementById("archiveSearch").value.trim().toLowerCase();
+    const filtered = archiveCatalog.filter(release => {
+        if (archiveEra && archiveEraOf(release.year) !== archiveEra) return false;
+        if (!query) return true;
+        const text = `
+            ${release.artist || ""}
+            ${release.release || ""}
+            ${release.genre || ""}
+            ${release.country || ""}
+            ${release.year || ""}
+        `.toLowerCase();
+        return text.includes(query);
+    });
+    renderArchive(filtered);
+}
 
 async function loadArchive() {
 
@@ -138,9 +223,9 @@ async function loadArchive() {
         archiveCatalog =
             await loadOssvariumCatalog();
 
-        renderArchive(
-            archiveCatalog
-        );
+        renderArchiveEras();
+
+        applyArchiveFilters();
 
     } catch (error) {
 
@@ -185,7 +270,9 @@ function renderArchive(releases) {
 
                 <div class="submission-text">
 
-                    ☠ NO RELICS FOUND ☠
+                    ${archiveEra && !document.getElementById("archiveSearch").value.trim()
+                        ? "☠ NO RELICS FROM THIS ERA YET ☠"
+                        : "☠ NO RELICS FOUND ☠"}
 
                 </div>
 
@@ -203,7 +290,7 @@ function renderArchive(releases) {
     releases.forEach((release)=>{
 
         const genre =
-            release.genre || "Unknown";
+            archiveGenreKey(release.genre);
 
         if (!genres[genre]) {
 
@@ -231,7 +318,7 @@ function renderArchive(releases) {
         "genre-title";
 
     genreTitle.textContent =
-        genre;
+        genre.toUpperCase();
 
     container.appendChild(
         genreTitle
@@ -339,47 +426,7 @@ document
 .getElementById("archiveSearch")
 .addEventListener(
     "input",
-    function() {
-
-        const query =
-            this.value
-            .trim()
-            .toLowerCase();
-
-        if (!query) {
-
-            renderArchive(
-                archiveCatalog
-            );
-
-            return;
-
-        }
-
-        const filtered =
-            archiveCatalog.filter(
-                release => {
-
-                    const text = `
-                        ${release.artist || ""}
-                        ${release.release || ""}
-                        ${release.genre || ""}
-                        ${release.country || ""}
-                        ${release.year || ""}
-                    `.toLowerCase();
-
-                    return text.includes(
-                        query
-                    );
-
-                }
-            );
-
-        renderArchive(
-            filtered
-        );
-
-    }
+    applyArchiveFilters
 );
 
 
