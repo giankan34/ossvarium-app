@@ -14,7 +14,53 @@ module.exports = async (req, res) => {
         });
     }
 
-    const { paymentId, txid } = req.body;
+    const { paymentId, txid, action } = req.body || {};
+
+    // ---------------------------------
+    // RECOVERY: cancel an unfinished payment the user never signed,
+    // so it no longer blocks new purchases. Paid payments are never cancelled.
+    // ---------------------------------
+    if (action === "cancel") {
+        if (!paymentId || typeof paymentId !== "string") {
+            return res.status(400).json({ error: "Missing paymentId" });
+        }
+
+        try {
+            const infoResponse = await axios.get(
+                `https://api.minepi.com/v2/payments/${encodeURIComponent(paymentId)}`,
+                { headers: { Authorization: `Key ${process.env.PI_API_KEY}` } }
+            );
+
+            const info = infoResponse.data || {};
+
+            if (info?.transaction?.txid || info?.status?.developer_completed) {
+                return res.status(409).json({
+                    error: "Payment has a transaction and cannot be cancelled"
+                });
+            }
+
+            if (info?.status?.cancelled || info?.status?.user_cancelled) {
+                return res.status(200).json({ success: true, cancelled: true });
+            }
+
+            await axios.post(
+                `https://api.minepi.com/v2/payments/${encodeURIComponent(paymentId)}/cancel`,
+                {},
+                { headers: { Authorization: `Key ${process.env.PI_API_KEY}` } }
+            );
+
+            return res.status(200).json({ success: true, cancelled: true });
+        } catch (error) {
+            console.error(
+                "Pi cancel payment error:",
+                error.response?.data || error.message
+            );
+
+            return res.status(error.response?.status || 500).json({
+                error: "Payment cancel failed"
+            });
+        }
+    }
 
     if (!paymentId || !txid) {
         return res.status(400).json({
@@ -171,20 +217,33 @@ return res.status(200).json({
 });
 }
 
-        const response = await axios.post(
-            `https://api.minepi.com/v2/payments/${paymentId}/complete`,
-            {
-                txid: txid
-            },
-            {
-                headers: {
-                    Authorization: `Key ${process.env.PI_API_KEY}`
-                }
-            }
-        );
+        // Recovery: if Pi already completed this payment (e.g. the app closed
+        // before we saved it), record it without asking Pi to complete it again.
+        let completedPayment;
 
-        const completedPayment =
-    response.data;
+        if (paymentInfo?.status?.developer_completed === true) {
+            if (paymentInfo?.transaction?.txid !== txid) {
+                return res.status(400).json({
+                    error: "Transaction ID mismatch"
+                });
+            }
+
+            completedPayment = paymentInfo;
+        } else {
+            const response = await axios.post(
+                `https://api.minepi.com/v2/payments/${paymentId}/complete`,
+                {
+                    txid: txid
+                },
+                {
+                    headers: {
+                        Authorization: `Key ${process.env.PI_API_KEY}`
+                    }
+                }
+            );
+
+            completedPayment = response.data;
+        }
 
     const metadata =
     completedPayment?.metadata || {};

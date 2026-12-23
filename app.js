@@ -1,3 +1,57 @@
+// ---------------------------------
+// PI PAYMENT RECOVERY
+// Called by Pi.authenticate when a previous payment was left unfinished
+// (app closed, connection lost). Paid ones are completed and recorded,
+// unsigned ones are cancelled so new purchases are not blocked.
+// ---------------------------------
+const ossvariumRecoveredPayments = new Set();
+
+async function ossvariumRecoverIncompletePayment(payment) {
+    try {
+        const paymentId = payment && payment.identifier;
+        if (!paymentId || ossvariumRecoveredPayments.has(paymentId)) return;
+        ossvariumRecoveredPayments.add(paymentId);
+
+        const txid = payment.transaction && payment.transaction.txid;
+
+        const response = await fetch("/api/complete-payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+                txid
+                    ? { paymentId: paymentId, txid: txid }
+                    : { paymentId: paymentId, action: "cancel" }
+            )
+        });
+
+        if (!response.ok) {
+            ossvariumRecoveredPayments.delete(paymentId);
+            console.warn("OSSVARIUM payment recovery failed:", paymentId);
+            return;
+        }
+
+        if (txid) {
+            const purpose = payment.metadata && payment.metadata.purpose;
+            const label =
+                purpose === "artist_support"
+                    ? "Your tribute to the artist"
+                    : "Your purchase";
+
+            alert(
+                "☠ PAYMENT RECOVERED ☠\n\n" +
+                label + " (" + payment.amount + " π) was unfinished and has now been completed." +
+                (purpose === "artist_support" ? "" : "\n\nFind it any time in MY PURCHASES.")
+            );
+
+            window.dispatchEvent(
+                new CustomEvent("ossvarium:payment-recovered", { detail: payment })
+            );
+        }
+    } catch (error) {
+        console.warn("OSSVARIUM payment recovery error:", error);
+    }
+}
+
 async function loginWithPi() {
 
     try {
@@ -6,9 +60,7 @@ async function loginWithPi() {
 
         const auth = await Pi.authenticate(
             scopes,
-            function (payment) {
-               
-            }
+            ossvariumRecoverIncompletePayment
         );
 
         localStorage.setItem(
@@ -1764,7 +1816,7 @@ async function autoSyncPiCollection() {
         try {
             const auth = await Pi.authenticate(
                 ["username", "payments"],
-                function (payment) {}
+                ossvariumRecoverIncompletePayment
             );
             if (auth && auth.accessToken) {
                 localStorage.setItem("ossvariumPiAccessToken", auth.accessToken);

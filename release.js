@@ -31,7 +31,71 @@ async function authenticatePiUser(){
 }
 
 function onIncompletePaymentFound(payment){
+    if (typeof ossvariumRecoverIncompletePayment === "function") {
+        return ossvariumRecoverIncompletePayment(payment);
+    }
+}
 
+window.addEventListener("ossvarium:payment-recovered", () => {
+    if (release && typeof updateOwnedTracks === "function") {
+        updateOwnedTracks().catch(() => {});
+    }
+});
+
+// ---------------------------------
+// CHECKOUT TRANSPARENCY
+// What the buyer gets, where the Pi goes, how to recover a purchase.
+// ---------------------------------
+function renderPurchaseTerms() {
+    return `
+        <div class="purchase-terms">
+            <div class="purchase-term">
+                <span class="purchase-term-icon">⚔</span>
+                <span><strong>90% goes to the artist</strong>, 10% keeps the Ossvarium vault running.</span>
+            </div>
+            <div class="purchase-term">
+                <span class="purchase-term-icon">🎧</span>
+                <span><strong>Personal use:</strong> stream and download for your own listening. No resale, re-upload or public broadcast. The artist keeps all rights.</span>
+            </div>
+            <div class="purchase-term">
+                <span class="purchase-term-icon">🗝</span>
+                <span><strong>Linked to your Pi account.</strong> Re-download any time from <a href="my-purchases.html">My Purchases</a>.</span>
+            </div>
+            <details class="purchase-need-pi">
+                <summary>Need Pi?</summary>
+                <ol>
+                    <li>Open the <strong>Pi Wallet</strong> in the Pi Browser.</li>
+                    <li>Use its <strong>Buy Pi</strong> option, where available in your country.</li>
+                    <li>Come back to this relic and tap <strong>PAY WITH PI</strong>.</li>
+                </ol>
+            </details>
+        </div>
+    `;
+}
+
+function showPurchaseSuccess(overlay, title, amountPi) {
+    const panel = overlay && overlay.querySelector(".purchase-panel");
+    if (!panel) {
+        alert(`☠ RELIC ACQUIRED ☠\n\n${title}\n${amountPi} π`);
+        return;
+    }
+
+    panel.innerHTML = `
+        <div class="purchase-symbol">☠</div>
+        <h2>RELIC ACQUIRED</h2>
+        <div class="purchase-track">${title}</div>
+        <div class="purchase-price">${amountPi} π</div>
+        <p class="purchase-success-note">
+            Saved to your Pi account. 90% of this goes to the artist.<br>
+            You can download it from this page or from My Purchases, any time.
+        </p>
+        <a class="purchase-pay-btn" href="my-purchases.html" style="display:block;text-decoration:none;">🗝 MY PURCHASES</a>
+        <button class="purchase-close-btn" type="button">CLOSE</button>
+    `;
+
+    panel.querySelector(".purchase-close-btn").addEventListener("click", () => {
+        overlay.remove();
+    });
 }
 
 const releasePage =
@@ -1987,6 +2051,8 @@ function initializePurchasePanel(){
                            
                    </div>
 
+                    ${renderPurchaseTerms()}
+
                     <button
                         class="purchase-pay-btn"
                         type="button">
@@ -2091,11 +2157,7 @@ function initializePurchasePanel(){
                         );
                     }
 
-                    alert(
-                        `☠ RELIC ACQUIRED ☠\n\n${trackTitle}\n${finalPricePi} π`
-                    );
-
-                    overlay.remove();
+                    showPurchaseSuccess(overlay, trackTitle, finalPricePi);
 
                     await updateOwnedTracks();
                 },
@@ -2482,6 +2544,7 @@ function initializeFullReleasePurchase() {
                 <div class="purchase-track">${release.artist} — ${release.release}</div>
                 <div class="purchase-price">${pricePi} π</div>
                 <p style="color:#a89f91;font-size:12px;margin:10px 0;letter-spacing:1px;">Unlocks all tracks in the relic archive & grants download access</p>
+                ${renderPurchaseTerms()}
                 <button class="purchase-pay-btn" type="button">PAY WITH PI</button>
                 <button class="purchase-close-btn" type="button">CANCEL</button>
             </div>
@@ -2542,8 +2605,7 @@ function initializeFullReleasePurchase() {
                             throw new Error(result.error || "Release payment completion failed");
                         }
 
-                        alert(`☠ FULL RELIC ACQUIRED ☠\n\n${release.artist} — ${release.release}\n${pricePi} π`);
-                        overlay.remove();
+                        showPurchaseSuccess(overlay, `${release.artist} — ${release.release}`, pricePi);
                         await updateOwnedTracks();
                     },
 

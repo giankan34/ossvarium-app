@@ -210,6 +210,14 @@
             text-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
         }
 
+        .current-artist-name a.radio-artist-link {
+            color: inherit;
+            text-decoration: none;
+            border-bottom: 1px dashed rgba(232,165,152,.55);
+        }
+        .current-artist-name a.radio-artist-link:hover {
+            color: #ff9e9e;
+        }
         .current-artist-name {
             font-size: 1.1rem;
             color: var(--gold-accent);
@@ -1137,6 +1145,9 @@
                 <a id="radioBuyTrackLink" href="catalog.html" class="relic-btn" style="border-color:#b33939;background:rgba(179,57,57,0.2);color:#ff9e9e;">
                     ⚡ BUY TRACK
                 </a>
+                <a id="radioArtistLink" href="artists.html" class="relic-btn" style="display:none;">
+                    ☠ BAND PAGE
+                </a>
                 <a id="radioRelicLink" href="catalog.html" class="relic-btn">
                     ⚔ VIEW RELEASE
                 </a>
@@ -1605,7 +1616,29 @@
         const track = currentPlaylist[currentTrackIndex];
 
         document.getElementById("radioTrackTitle").textContent = track.title;
-        document.getElementById("radioArtistName").textContent = track.artist;
+        const artistNameEl = document.getElementById("radioArtistName");
+        const hasArtistPage = track.artist && !/^(unknown artist|ossvarium archive)$/i.test(String(track.artist).trim());
+        const artistHref = hasArtistPage ? `artist.html?artist=${encodeURIComponent(track.artist)}` : "";
+        if (hasArtistPage) {
+            artistNameEl.innerHTML = "";
+            const a = document.createElement("a");
+            a.href = artistHref;
+            a.textContent = track.artist;
+            a.className = "radio-artist-link";
+            a.title = "Open the band page";
+            artistNameEl.appendChild(a);
+        } else {
+            artistNameEl.textContent = track.artist;
+        }
+        const artistBtn = document.getElementById("radioArtistLink");
+        if (artistBtn) {
+            if (hasArtistPage) {
+                artistBtn.href = artistHref;
+                artistBtn.style.display = "";
+            } else {
+                artistBtn.style.display = "none";
+            }
+        }
         document.getElementById("radioAlbumTitle").textContent = track.releaseTitle;
         document.getElementById("radioGenreBadge").textContent = (track.genre || "METAL").toUpperCase();
         document.getElementById("radioCountryBadge").textContent = (track.country || "ARCHIVE").toUpperCase();
