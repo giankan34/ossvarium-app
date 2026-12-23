@@ -61,6 +61,10 @@ function renderPurchaseTerms() {
                 <span class="purchase-term-icon">🗝</span>
                 <span><strong>Linked to your Pi account.</strong> Re-download any time from <a href="my-purchases.html">My Purchases</a>.</span>
             </div>
+            <div class="purchase-term">
+                <span class="purchase-term-icon">⚡</span>
+                <span><strong>Instant delivery:</strong> by tapping PAY WITH PI you agree the relic unlocks right away, so the 14-day right of withdrawal no longer applies. Refunds only for charging errors. <a href="terms.html">Terms</a></span>
+            </div>
             <details class="purchase-need-pi">
                 <summary>Need Pi?</summary>
                 <ol>
