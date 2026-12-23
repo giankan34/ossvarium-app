@@ -453,7 +453,7 @@ function renderMuseumRecord(){
         </div>
 
         <div class="museum-row">
-            <span class="museum-label">FOLLOWERS</span>
+            <span class="museum-label">SUPPORTERS</span>
             <span class="museum-value">
                 ${release.supporters}
             </span>

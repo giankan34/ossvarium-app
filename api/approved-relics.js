@@ -220,6 +220,151 @@ module.exports = async function handler(req, res) {
 
 
     // ==========================================
+    // ☠ FOLLOW BANDS (artist_follows)
+    // GET  ?action=follow&artist=NAME          -> public follower count
+    // POST { action:"follow", op, artist }     -> status | follow | unfollow | list
+    //      (Pi access token verified server-side)
+    // ==========================================
+    const isFollowAction =
+        req.query?.action === "follow" ||
+        req.body?.action === "follow";
+
+    if (isFollowAction) {
+        const normArtist = (s) =>
+            sanitizeText(String(s || ""), 150)
+                .toLowerCase()
+                .replace(/\s+/g, " ")
+                .trim();
+
+        const ensureFollowTable = async (sql) => {
+            await sql`
+                CREATE TABLE IF NOT EXISTS artist_follows (
+                    id SERIAL PRIMARY KEY,
+                    pi_uid TEXT NOT NULL,
+                    username TEXT,
+                    artist_key TEXT NOT NULL,
+                    artist_name TEXT NOT NULL,
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    UNIQUE (pi_uid, artist_key)
+                );
+            `;
+        };
+
+        const countFor = async (sql, key) => {
+            const rows = await sql`
+                SELECT COUNT(*)::int AS n
+                FROM artist_follows
+                WHERE artist_key = ${key};
+            `;
+            return rows[0]?.n || 0;
+        };
+
+        try {
+            const sql = neon(process.env.POSTGRES_URL);
+
+            if (req.method === "GET") {
+                const key = normArtist(req.query?.artist);
+                if (!key) {
+                    return res.status(400).json({ error: "artist parameter required" });
+                }
+                await ensureFollowTable(sql);
+                res.setHeader("Cache-Control", "public, s-maxage=15, stale-while-revalidate=60");
+                return res.status(200).json({
+                    success: true,
+                    count: await countFor(sql, key)
+                });
+            }
+
+            res.setHeader("Cache-Control", "no-store");
+
+            const body = req.body || {};
+            const authHeader = req.headers?.authorization || "";
+            const accessToken = authHeader.startsWith("Bearer ")
+                ? authHeader.substring(7).trim()
+                : "";
+
+            if (!accessToken) {
+                return res.status(401).json({ error: "Pi authentication is required to follow bands" });
+            }
+
+            let piUser = null;
+            try {
+                const meResponse = await axios.get("https://api.minepi.com/v2/me", {
+                    headers: { Authorization: `Bearer ${accessToken}` },
+                    timeout: 8000
+                });
+                piUser = meResponse.data;
+            } catch (piErr) {
+                return res.status(401).json({ error: "Invalid or expired Pi authentication session" });
+            }
+
+            const piUid = piUser?.uid;
+            if (!piUid) {
+                return res.status(401).json({ error: "Could not verify Pi user" });
+            }
+            const username = sanitizeText(String(piUser?.username || ""), 100) || null;
+
+            await ensureFollowTable(sql);
+
+            const op = String(body.op || "status");
+
+            if (op === "list") {
+                const rows = await sql`
+                    SELECT artist_key, artist_name, created_at
+                    FROM artist_follows
+                    WHERE pi_uid = ${piUid}
+                    ORDER BY created_at DESC
+                    LIMIT 500;
+                `;
+                return res.status(200).json({ success: true, follows: rows });
+            }
+
+            const artistName = sanitizeText(String(body.artist || ""), 150).replace(/\s+/g, " ").trim();
+            const key = normArtist(artistName);
+            if (!key) {
+                return res.status(400).json({ error: "Artist name is required" });
+            }
+
+            if (op === "follow") {
+                const total = await sql`
+                    SELECT COUNT(*)::int AS n FROM artist_follows WHERE pi_uid = ${piUid};
+                `;
+                if ((total[0]?.n || 0) >= 500) {
+                    return res.status(429).json({ error: "Follow limit reached" });
+                }
+                await sql`
+                    INSERT INTO artist_follows (pi_uid, username, artist_key, artist_name)
+                    VALUES (${piUid}, ${username}, ${key}, ${artistName})
+                    ON CONFLICT (pi_uid, artist_key) DO NOTHING;
+                `;
+            } else if (op === "unfollow") {
+                await sql`
+                    DELETE FROM artist_follows
+                    WHERE pi_uid = ${piUid} AND artist_key = ${key};
+                `;
+            } else if (op !== "status") {
+                return res.status(400).json({ error: "Unknown follow operation" });
+            }
+
+            const mine = await sql`
+                SELECT created_at FROM artist_follows
+                WHERE pi_uid = ${piUid} AND artist_key = ${key}
+                LIMIT 1;
+            `;
+
+            return res.status(200).json({
+                success: true,
+                following: mine.length > 0,
+                followed_at: mine[0]?.created_at || null,
+                count: await countFor(sql, key)
+            });
+        } catch (error) {
+            console.error("Follow action error:", error);
+            return res.status(500).json({ error: "Failed to process follow request" });
+        }
+    }
+
+    // ==========================================
     // ☠ RITUAL REVIEWS & ARTIST GUESTBOOK ACTION
     // ==========================================
     const isReviewAction =
