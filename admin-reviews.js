@@ -543,6 +543,7 @@ async function checkAdminSession() {
             loadPendingRelics();
             loadPendingMerch();
             loadSalesOverview();
+            updateRadioPendingBadge(Number(result.pendingRadio) || 0);
 
         }
 
@@ -761,7 +762,7 @@ async function reviewMerch(id, action) {
    ========================================================== */
 
 function switchAdminTab(tabName) {
-    const tabs = ["judgement", "sales", "users", "transfers"];
+    const tabs = ["judgement", "sales", "users", "transfers", "radio"];
     tabs.forEach(t => {
         const pane = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
         const btn = document.getElementById("tabBtn" + t.charAt(0).toUpperCase() + t.slice(1));
@@ -787,6 +788,10 @@ function switchAdminTab(tabName) {
 
     if (tabName === "transfers") {
         loadTransferCandidates();
+    }
+
+    if (tabName === "radio") {
+        loadRadioOverview();
     }
 }
 
@@ -1401,5 +1406,202 @@ async function confirmRelicTransfer() {
             btn.disabled = false;
             btn.textContent = "☠ CONFIRM TRANSFER ☠";
         }
+    }
+}
+
+/* ==========================================================
+   📻 RADIO SHOWS (hosts & episodes)
+   ========================================================== */
+
+let radioAdminAudio = null;
+
+function radioStatusBadge(status) {
+    const colors = {
+        published: "#2e7d32", pending: "#c5a059", hidden: "#8b1e1e",
+        rejected: "#8b1e1e", approved: "#2e7d32", suspended: "#8b1e1e"
+    };
+    const c = colors[status] || "#555";
+    return `<span style="display:inline-block; border:1px solid ${c}; color:#fff; font-size:10px; letter-spacing:1px; padding:2px 7px; border-radius:3px;">${escapeHtml(String(status || "").toUpperCase())}</span>`;
+}
+
+function radioBtn(label, onclick, color) {
+    return `<button type="button" onclick="${onclick}" style="background:${color || "#200b0b"}; border:1px solid #592020; color:#fff; font-size:11px; padding:5px 10px; border-radius:4px; cursor:pointer; margin:2px;">${label}</button>`;
+}
+
+function radioEpisodeMedia(ep) {
+    if (ep.media_type === "youtube" && /^[A-Za-z0-9_-]{11}$/.test(ep.youtube_id || "")) {
+        return `<a href="https://www.youtube.com/watch?v=${escapeHtml(ep.youtube_id)}" target="_blank" rel="noopener noreferrer" style="color:#d4af37;">▶ YouTube</a>`;
+    }
+    if (ep.media_type === "mp3") {
+        const mb = ep.audio_size ? ` (${(Number(ep.audio_size) / 1048576).toFixed(1)} MB)` : "";
+        return `<button type="button" onclick="previewRadioEpisode(this, ${Number(ep.id)})" style="background:#200b0b; border:1px solid #592020; color:#d4af37; font-size:11px; padding:4px 9px; border-radius:4px; cursor:pointer;">▶ MP3${mb}</button>`;
+    }
+    return "—";
+}
+
+function radioEpisodeRow(ep, withActions) {
+    const bands = Array.isArray(ep.bands) && ep.bands.length ? ep.bands.map(escapeHtml).join(", ") : "—";
+    const actions = [];
+    if (ep.status !== "published") actions.push(radioBtn("✔ PUBLISH", `updateRadioEpisode(${Number(ep.id)}, 'publish')`, "#2e7d32"));
+    if (ep.status === "published") actions.push(radioBtn("🚫 HIDE", `updateRadioEpisode(${Number(ep.id)}, 'hide')`, "#792020"));
+    if (ep.status === "pending") actions.push(radioBtn("✖ REJECT", `updateRadioEpisode(${Number(ep.id)}, 'reject')`, "#792020"));
+    return `
+        <tr style="border-top:1px solid #331515; vertical-align:top;">
+            <td style="padding:6px;">${escapeHtml(new Date(ep.created_at).toLocaleString())}</td>
+            <td style="padding:6px;"><strong>${escapeHtml(ep.title)}</strong>${ep.description ? `<div style="color:#999; font-size:11px; margin-top:3px; max-width:320px;">${escapeHtml(ep.description).slice(0, 300)}</div>` : ""}</td>
+            <td style="padding:6px;">${escapeHtml(ep.host_name)}<div style="color:#888; font-size:11px;">${escapeHtml(ep.host_email)}</div></td>
+            <td style="padding:6px;">${radioEpisodeMedia(ep)}</td>
+            <td style="padding:6px;">${bands}</td>
+            <td style="padding:6px;">${radioStatusBadge(ep.status)}</td>
+            <td style="padding:6px; white-space:nowrap;">${withActions ? actions.join("") : ""}</td>
+        </tr>`;
+}
+
+function radioEpisodeTable(episodes) {
+    if (!episodes.length) {
+        return '<p style="text-align:center; color:#888; padding:20px;">None.</p>';
+    }
+    return `
+        <table style="width:100%; border-collapse:collapse; font-size:12px; color:#e5d5d5; text-align:left;">
+            <thead><tr style="color:#a58a7f;">
+                <th style="padding:6px;">SUBMITTED</th><th style="padding:6px;">EPISODE</th>
+                <th style="padding:6px;">HOST</th><th style="padding:6px;">MEDIA</th>
+                <th style="padding:6px;">BANDS</th><th style="padding:6px;">STATUS</th><th style="padding:6px;"></th>
+            </tr></thead>
+            <tbody>${episodes.map(ep => radioEpisodeRow(ep, true)).join("")}</tbody>
+        </table>`;
+}
+
+async function loadRadioOverview() {
+    const pendingBox = document.getElementById("radioPendingEpisodes");
+    const hostsBox = document.getElementById("radioHostsContainer");
+    const allBox = document.getElementById("radioAllEpisodes");
+    try {
+        const response = await fetch("/api/admin-status?action=radio-overview", { credentials: "same-origin" });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || "Failed to load radio shows");
+
+        const pending = data.episodes.filter(ep => ep.status === "pending");
+        pendingBox.innerHTML = radioEpisodeTable(pending);
+        allBox.innerHTML = radioEpisodeTable(data.episodes.filter(ep => ep.status !== "pending"));
+        updateRadioPendingBadge(pending.length);
+
+        if (!data.hosts.length) {
+            hostsBox.innerHTML = '<p style="text-align:center; color:#888; padding:20px;">No hosts yet.</p>';
+        } else {
+            hostsBox.innerHTML = `
+                <table style="width:100%; border-collapse:collapse; font-size:12px; color:#e5d5d5; text-align:left;">
+                    <thead><tr style="color:#a58a7f;">
+                        <th style="padding:6px;">HOST</th><th style="padding:6px;">SHOW</th>
+                        <th style="padding:6px;">DEMO</th><th style="padding:6px;">EPISODES</th>
+                        <th style="padding:6px;">STATUS</th><th style="padding:6px;">TRUSTED</th><th style="padding:6px;"></th>
+                    </tr></thead>
+                    <tbody>${data.hosts.map(h => {
+                        const demo = safeExternalUrl(h.demo_url);
+                        const actions = [];
+                        if (h.status !== "approved") actions.push(radioBtn("✔ APPROVE", `updateRadioHost(${Number(h.id)}, {status:'approved'})`, "#2e7d32"));
+                        if (h.status === "pending") actions.push(radioBtn("✖ REJECT", `updateRadioHost(${Number(h.id)}, {status:'rejected'})`, "#792020"));
+                        if (h.status === "approved") actions.push(radioBtn("⛔ SUSPEND", `updateRadioHost(${Number(h.id)}, {status:'suspended'})`, "#792020"));
+                        return `
+                        <tr style="border-top:1px solid #331515; vertical-align:top;">
+                            <td style="padding:6px;"><strong>${escapeHtml(h.host_name)}</strong><div style="color:#888; font-size:11px;">${escapeHtml(h.email)}</div>${h.pi_wallet ? `<div style="color:#888; font-size:10px; font-family:monospace;">${escapeHtml(h.pi_wallet)}</div>` : ""}</td>
+                            <td style="padding:6px;">${escapeHtml(h.show_title || "—")}${h.genre ? `<div style="color:#888; font-size:11px;">${escapeHtml(h.genre)}</div>` : ""}</td>
+                            <td style="padding:6px;">${demo ? `<a href="${demo}" target="_blank" rel="noopener noreferrer" style="color:#d4af37;">link ↗</a>` : "—"}</td>
+                            <td style="padding:6px;">${Number(h.published_count)} live · ${Number(h.pending_count)} waiting</td>
+                            <td style="padding:6px;">${radioStatusBadge(h.status)}</td>
+                            <td style="padding:6px;">
+                                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                                    <input type="checkbox" ${h.trusted ? "checked" : ""} onchange="updateRadioHost(${Number(h.id)}, {trusted:this.checked})"> ${h.trusted ? "ON" : "OFF"}
+                                </label>
+                            </td>
+                            <td style="padding:6px; white-space:nowrap;">${actions.join("")}</td>
+                        </tr>`;
+                    }).join("")}</tbody>
+                </table>`;
+        }
+    } catch (err) {
+        console.error("loadRadioOverview error:", err);
+        const html = `<p style="text-align:center; color:#c62828; padding:20px;">${escapeHtml(err.message)}</p>`;
+        pendingBox.innerHTML = html;
+        hostsBox.innerHTML = "";
+        allBox.innerHTML = "";
+    }
+}
+
+function updateRadioPendingBadge(count) {
+    const badge = document.getElementById("radioPendingBadge");
+    if (!badge) return;
+    badge.textContent = String(count || 0);
+    badge.style.display = count > 0 ? "inline-block" : "none";
+}
+
+async function radioAdminPost(action, payload) {
+    const response = await fetch("/api/admin-status?action=" + action, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) throw new Error(data.error || "Action failed");
+    return data;
+}
+
+async function updateRadioHost(hostId, changes) {
+    try {
+        await radioAdminPost("radio-host-update", Object.assign({ hostId }, changes));
+    } catch (err) {
+        alert(err.message);
+    }
+    loadRadioOverview();
+}
+
+async function updateRadioEpisode(episodeId, op) {
+    if (op !== "publish" && !confirm(op === "hide" ? "Hide this episode from the Radio?" : "Reject this episode?")) return;
+    try {
+        await radioAdminPost("radio-episode-update", { episodeId, op });
+    } catch (err) {
+        alert(err.message);
+    }
+    loadRadioOverview();
+}
+
+async function addRadioHost() {
+    const hostName = document.getElementById("radioAddName").value.trim();
+    const email = document.getElementById("radioAddEmail").value.trim();
+    const showTitle = document.getElementById("radioAddShow").value.trim();
+    const trusted = document.getElementById("radioAddTrusted").checked;
+    if (!hostName || !email) {
+        alert("Host name and email are required.");
+        return;
+    }
+    try {
+        await radioAdminPost("radio-host-add", { hostName, email, showTitle, trusted });
+        document.getElementById("radioAddName").value = "";
+        document.getElementById("radioAddEmail").value = "";
+        document.getElementById("radioAddShow").value = "";
+        document.getElementById("radioAddTrusted").checked = false;
+    } catch (err) {
+        alert(err.message);
+    }
+    loadRadioOverview();
+}
+
+async function previewRadioEpisode(button, episodeId) {
+    try {
+        if (radioAdminAudio && radioAdminAudio.dataset.episodeId === String(episodeId) && !radioAdminAudio.paused) {
+            radioAdminAudio.pause();
+            return;
+        }
+        const response = await fetch("/api/admin-status?action=radio-episode-audio&id=" + episodeId, { credentials: "same-origin" });
+        const data = await response.json();
+        if (!response.ok || !data.audioUrl) throw new Error(data.error || "Audio unavailable");
+        if (!radioAdminAudio) radioAdminAudio = new Audio();
+        radioAdminAudio.pause();
+        radioAdminAudio.dataset.episodeId = String(episodeId);
+        radioAdminAudio.src = data.audioUrl;
+        await radioAdminAudio.play();
+    } catch (err) {
+        alert(err.message);
     }
 }

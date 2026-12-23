@@ -26,6 +26,122 @@ module.exports = async function handler(req, res) {
         });
     }
 
+    // ==========================================
+    // 📻 RADIO EPISODES (public, published only)
+    // GET ?action=radio-episodes
+    // GET ?action=radio-episode-audio&id=N  -> short-lived MP3 link
+    // ==========================================
+    if (
+        req.method === "GET" &&
+        (req.query?.action === "radio-episodes" || req.query?.action === "radio-episode-audio")
+    ) {
+        try {
+            const sql = neon(process.env.POSTGRES_URL);
+
+            const tableCheck = await sql`
+                SELECT to_regclass('public.radio_episodes') AS episodes,
+                       to_regclass('public.radio_hosts') AS hosts;
+            `;
+            if (!tableCheck[0].episodes || !tableCheck[0].hosts) {
+                if (req.query.action === "radio-episodes") {
+                    return res.status(200).json({ success: true, episodes: [] });
+                }
+                return res.status(404).json({ error: "Episode not found" });
+            }
+
+            if (req.query.action === "radio-episodes") {
+                const rows = await sql`
+                    SELECT e.id, e.title, e.description, e.media_type, e.youtube_id, e.bands,
+                           e.published_at, h.host_name, h.show_title
+                    FROM radio_episodes e
+                    JOIN radio_hosts h ON h.id = e.host_id
+                    WHERE e.status = 'published'
+                      AND h.status = 'approved'
+                    ORDER BY e.published_at DESC NULLS LAST, e.id DESC
+                    LIMIT 60;
+                `;
+
+                // Link only bands that have an approved page on Ossvarium
+                const allBands = [...new Set(
+                    rows.flatMap(r => Array.isArray(r.bands) ? r.bands : [])
+                        .map(b => String(b).trim().toLowerCase())
+                        .filter(Boolean)
+                )];
+                let known = new Map();
+                if (allBands.length > 0) {
+                    const artists = await sql`
+                        SELECT DISTINCT artist
+                        FROM relics
+                        WHERE status = 'approved'
+                          AND LOWER(TRIM(artist)) = ANY(${allBands});
+                    `;
+                    known = new Map(artists.map(a => [String(a.artist).trim().toLowerCase(), String(a.artist).trim()]));
+                }
+
+                const episodes = rows.map(r => ({
+                    id: r.id,
+                    title: r.title,
+                    description: r.description || "",
+                    mediaType: r.media_type,
+                    youtubeId: r.media_type === "youtube" ? r.youtube_id : null,
+                    hostName: r.host_name,
+                    showTitle: r.show_title || "",
+                    publishedAt: r.published_at,
+                    bands: (Array.isArray(r.bands) ? r.bands : []).map(b => {
+                        const name = String(b).trim();
+                        const match = known.get(name.toLowerCase());
+                        return { name, artist: match || null };
+                    })
+                }));
+
+                res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120");
+                return res.status(200).json({ success: true, episodes });
+            }
+
+            const episodeId = Number(req.query?.id);
+            if (!Number.isSafeInteger(episodeId) || episodeId <= 0) {
+                return res.status(400).json({ error: "Invalid episode" });
+            }
+
+            const rows = await sql`
+                SELECT e.audio_key
+                FROM radio_episodes e
+                JOIN radio_hosts h ON h.id = e.host_id
+                WHERE e.id = ${episodeId}
+                  AND e.status = 'published'
+                  AND e.media_type = 'mp3'
+                  AND h.status = 'approved'
+                LIMIT 1;
+            `;
+            if (rows.length === 0 || !rows[0].audio_key) {
+                return res.status(404).json({ error: "Episode not found" });
+            }
+
+            const s3 = new S3Client({
+                endpoint: process.env.AWS_ENDPOINT_URL_S3,
+                region: process.env.AWS_REGION,
+                credentials: {
+                    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+                },
+                forcePathStyle: true
+            });
+
+            // Valid long enough to finish (and seek in) a long episode
+            const audioUrl = await getSignedUrl(
+                s3,
+                new GetObjectCommand({ Bucket: "ossvarium-private-audio", Key: rows[0].audio_key }),
+                { expiresIn: 6 * 60 * 60 }
+            );
+
+            res.setHeader("Cache-Control", "no-store");
+            return res.status(200).json({ success: true, audioUrl });
+        } catch (error) {
+            console.error("OSSVARIUM radio episodes error:", error);
+            return res.status(500).json({ error: "Failed to load radio episodes" });
+        }
+    }
+
         // ==========================================
     // ☠ DYNAMIC SITEMAP (/sitemap-relics.xml)
     // ==========================================

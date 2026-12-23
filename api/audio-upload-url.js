@@ -223,6 +223,134 @@ if (
     }
 }
 
+    // ---------------------------------
+    // RADIO HOST PODCAST MP3 (email session, approved hosts only)
+    // ---------------------------------
+    if (req.body?.uploadPurpose === "podcast") {
+        const PODCAST_MAX_BYTES = 100 * 1024 * 1024;
+        let hostEmail = null;
+
+        try {
+            const [payload, signature] =
+                String(creatorSessionHeader || "").split(".");
+
+            if (!payload || !signature) {
+                throw new Error("Missing session");
+            }
+
+            const expectedSignature = crypto
+                .createHmac("sha256", process.env.CREATOR_SESSION_SECRET)
+                .update(payload)
+                .digest("base64url");
+
+            const supplied = Buffer.from(signature);
+            const expected = Buffer.from(expectedSignature);
+
+            if (
+                supplied.length !== expected.length ||
+                !crypto.timingSafeEqual(supplied, expected)
+            ) {
+                throw new Error("Invalid session signature");
+            }
+
+            const session = JSON.parse(
+                Buffer.from(payload, "base64url").toString("utf8")
+            );
+
+            if (
+                !session.email ||
+                !session.expiresAt ||
+                Date.now() >= Number(session.expiresAt)
+            ) {
+                throw new Error("Session expired");
+            }
+
+            hostEmail = String(session.email).trim().toLowerCase();
+        } catch (error) {
+            return res.status(401).json({
+                error: "Host login required"
+            });
+        }
+
+        const fileSize = Number(req.body?.fileSize);
+
+        if (req.body?.contentType !== "audio/mpeg") {
+            return res.status(400).json({
+                error: "Podcast episodes must be MP3 files"
+            });
+        }
+
+        if (
+            !Number.isSafeInteger(fileSize) ||
+            fileSize <= 0 ||
+            fileSize > PODCAST_MAX_BYTES
+        ) {
+            return res.status(400).json({
+                error: "MP3 must be 100 MB or smaller"
+            });
+        }
+
+        try {
+            const sql = neon(process.env.POSTGRES_URL);
+
+            const hosts = await sql`
+                SELECT id FROM radio_hosts
+                WHERE email = ${hostEmail}
+                  AND status = 'approved'
+                LIMIT 1;
+            `;
+
+            if (hosts.length === 0) {
+                return res.status(403).json({
+                    error: "Your host account is not approved yet"
+                });
+            }
+
+            const safeName = String(req.body?.fileName || "episode.mp3")
+                .replace(/[^a-zA-Z0-9._-]/g, "_")
+                .slice(-80);
+
+            const objectKey =
+                `podcast-audio/${crypto.randomUUID()}-${safeName}`;
+
+            await sql`
+                INSERT INTO podcast_uploads (object_key, host_email, file_size)
+                VALUES (${objectKey}, ${hostEmail}, ${fileSize});
+            `;
+
+            const s3 = new S3Client({
+                endpoint: process.env.AWS_ENDPOINT_URL_S3,
+                region: process.env.AWS_REGION,
+                credentials: {
+                    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+                },
+                forcePathStyle: true
+            });
+
+            const uploadUrl = await getSignedUrl(
+                s3,
+                new PutObjectCommand({
+                    Bucket: "ossvarium-private-audio",
+                    Key: objectKey,
+                    ContentType: "audio/mpeg"
+                }),
+                { expiresIn: 900 }
+            );
+
+            return res.status(200).json({
+                success: true,
+                uploadUrl,
+                objectKey
+            });
+        } catch (error) {
+            console.error("OSSVARIUM podcast upload URL error:", error);
+            return res.status(500).json({
+                error: "Failed to create podcast upload URL"
+            });
+        }
+    }
+
     // Require creator authentication for MERCH uploads
 if (
     req.body?.uploadPurpose === "merch" &&

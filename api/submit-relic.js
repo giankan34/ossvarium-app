@@ -6,6 +6,86 @@ const resend = new Resend(
     process.env.RESEND_API_KEY
 );
 
+// ---------------------------------
+// RADIO HOSTS & EPISODES (shared table setup)
+// ---------------------------------
+async function ensureRadioTables(sql) {
+    await sql`
+        CREATE TABLE IF NOT EXISTS radio_hosts (
+            id SERIAL PRIMARY KEY,
+            email TEXT UNIQUE NOT NULL,
+            host_name TEXT NOT NULL,
+            show_title TEXT,
+            genre TEXT,
+            demo_url TEXT,
+            pi_wallet TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            trusted BOOLEAN NOT NULL DEFAULT FALSE,
+            consent_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    `;
+    await sql`
+        CREATE TABLE IF NOT EXISTS radio_episodes (
+            id SERIAL PRIMARY KEY,
+            host_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT,
+            media_type TEXT NOT NULL,
+            youtube_id TEXT,
+            audio_key TEXT,
+            audio_size BIGINT,
+            bands JSONB DEFAULT '[]'::jsonb,
+            status TEXT NOT NULL DEFAULT 'pending',
+            consent_at TIMESTAMPTZ NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            published_at TIMESTAMPTZ
+        );
+    `;
+    await sql`
+        CREATE TABLE IF NOT EXISTS podcast_uploads (
+            id SERIAL PRIMARY KEY,
+            object_key TEXT UNIQUE NOT NULL,
+            host_email TEXT NOT NULL,
+            file_size BIGINT,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    `;
+}
+
+const RADIO_MP3_MAX_BYTES = 100 * 1024 * 1024;
+
+function radioText(value, maxLength) {
+    return String(value || "")
+        .replace(/<[^>]*>/g, "")
+        .trim()
+        .slice(0, maxLength);
+}
+
+function parseYoutubeId(value) {
+    const raw = String(value || "").trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+    try {
+        const url = new URL(raw);
+        const host = url.hostname.replace(/^www\.|^m\./, "");
+        let id = "";
+        if (host === "youtu.be") {
+            id = url.pathname.slice(1).split("/")[0];
+        } else if (host === "youtube.com" || host === "youtube-nocookie.com" || host === "music.youtube.com") {
+            if (url.pathname === "/watch") {
+                id = url.searchParams.get("v") || "";
+            } else {
+                const parts = url.pathname.split("/").filter(Boolean);
+                if (["shorts", "live", "embed", "v"].includes(parts[0])) id = parts[1] || "";
+            }
+        }
+        return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    } catch (_) {
+        return null;
+    }
+}
+
 module.exports = async function handler(req, res) {
 
     if (
@@ -36,6 +116,52 @@ module.exports = async function handler(req, res) {
             if (!hostName || !email || !showTitle) {
                 return res.status(400).json({
                     error: "Host name, show title, and contact email are required."
+                });
+            }
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return res.status(400).json({
+                    error: "Please enter a valid contact email."
+                });
+            }
+
+            if (req.body?.consent !== true) {
+                return res.status(400).json({
+                    error: "Please confirm that you own or have permission to share your show."
+                });
+            }
+
+            // Save the application for the Admin Chamber (RADIO SHOWS).
+            // An existing approved host is never downgraded by a new pitch.
+            try {
+                await ensureRadioTables(sql);
+                await sql`
+                    INSERT INTO radio_hosts (
+                        email, host_name, show_title, genre, demo_url, pi_wallet, status, consent_at
+                    )
+                    VALUES (
+                        ${email},
+                        ${radioText(hostName, 120)},
+                        ${radioText(showTitle, 150)},
+                        ${radioText(req.body?.genre, 150) || null},
+                        ${radioText(demoUrl, 500) || null},
+                        ${radioText(req.body?.piWallet, 120) || null},
+                        'pending',
+                        NOW()
+                    )
+                    ON CONFLICT (email) DO UPDATE SET
+                        host_name = CASE WHEN radio_hosts.status = 'pending' THEN EXCLUDED.host_name ELSE radio_hosts.host_name END,
+                        show_title = CASE WHEN radio_hosts.status = 'pending' THEN EXCLUDED.show_title ELSE radio_hosts.show_title END,
+                        genre = COALESCE(EXCLUDED.genre, radio_hosts.genre),
+                        demo_url = COALESCE(EXCLUDED.demo_url, radio_hosts.demo_url),
+                        pi_wallet = COALESCE(EXCLUDED.pi_wallet, radio_hosts.pi_wallet),
+                        consent_at = NOW(),
+                        updated_at = NOW();
+                `;
+            } catch (saveErr) {
+                console.error("Radio host application save error:", saveErr);
+                return res.status(500).json({
+                    error: "Failed to save application"
                 });
             }
 
@@ -123,7 +249,9 @@ await sql`
             to: email,
 
             subject:
-                "OSSVARIUM Creator Verification",
+                req.body?.purpose === "radio_host"
+                    ? "OSSVARIUM Radio Host Verification"
+                    : "OSSVARIUM Creator Verification",
 
             text:
                 `Your OSSVARIUM verification code is: ${verificationCode}`
@@ -431,6 +559,215 @@ if (verifiedCreatorPiUid && verifiedCreatorEmail) {
     }
 }
 
+
+// ---------------------------------
+// RADIO HOST PANEL (email session, no Pi needed)
+// ---------------------------------
+const radioHostAction = String(req.body?.action || "");
+
+if (
+    req.method === "POST" &&
+    ["host_panel", "host_submit_episode", "host_remove_episode"].includes(radioHostAction)
+) {
+    if (!verifiedCreatorEmail) {
+        return res.status(401).json({
+            error: "Host login required"
+        });
+    }
+
+    await ensureRadioTables(sql);
+
+    const hostRows = await sql`
+        SELECT id, email, host_name, show_title, status, trusted
+        FROM radio_hosts
+        WHERE email = ${verifiedCreatorEmail}
+        LIMIT 1;
+    `;
+    const host = hostRows[0] || null;
+
+    const loadHostEpisodes = async () => sql`
+        SELECT id, title, description, media_type, youtube_id, bands, status, created_at, published_at
+        FROM radio_episodes
+        WHERE host_id = ${host.id}
+          AND status <> 'removed'
+        ORDER BY created_at DESC
+        LIMIT 100;
+    `;
+
+    if (radioHostAction === "host_panel") {
+        return res.status(200).json({
+            success: true,
+            email: verifiedCreatorEmail,
+            host: host
+                ? {
+                    host_name: host.host_name,
+                    show_title: host.show_title,
+                    status: host.status,
+                    trusted: host.trusted
+                }
+                : null,
+            episodes: host && host.status === "approved" ? await loadHostEpisodes() : [],
+            mp3MaxBytes: RADIO_MP3_MAX_BYTES
+        });
+    }
+
+    if (!host || host.status !== "approved") {
+        return res.status(403).json({
+            error: "Your host account is not approved yet"
+        });
+    }
+
+    if (radioHostAction === "host_remove_episode") {
+        const episodeId = Number(req.body?.episodeId);
+        if (!Number.isSafeInteger(episodeId) || episodeId <= 0) {
+            return res.status(400).json({ error: "Invalid episode" });
+        }
+        const removed = await sql`
+            UPDATE radio_episodes
+            SET status = 'removed'
+            WHERE id = ${episodeId}
+              AND host_id = ${host.id}
+            RETURNING id;
+        `;
+        if (removed.length === 0) {
+            return res.status(404).json({ error: "Episode not found" });
+        }
+        return res.status(200).json({
+            success: true,
+            episodes: await loadHostEpisodes()
+        });
+    }
+
+    // host_submit_episode
+    if (req.body?.consent !== true) {
+        return res.status(400).json({
+            error: "Please confirm that you own or have permission to share this episode and its music."
+        });
+    }
+
+    const title = radioText(req.body?.title, 150);
+    const description = radioText(req.body?.description, 1500);
+    const mediaType = String(req.body?.mediaType || "");
+    const bands = (Array.isArray(req.body?.bands) ? req.body.bands : [])
+        .map(b => radioText(b, 100))
+        .filter(Boolean)
+        .slice(0, 6);
+
+    if (!title) {
+        return res.status(400).json({ error: "Episode title is required" });
+    }
+
+    if (!["youtube", "mp3"].includes(mediaType)) {
+        return res.status(400).json({ error: "Choose YouTube link or MP3" });
+    }
+
+    const pendingCount = await sql`
+        SELECT COUNT(*)::int AS count
+        FROM radio_episodes
+        WHERE host_id = ${host.id} AND status = 'pending';
+    `;
+    if (pendingCount[0].count >= 20) {
+        return res.status(429).json({
+            error: "Too many episodes are waiting for review. Please wait for approval."
+        });
+    }
+
+    let youtubeId = null;
+    let audioKey = null;
+    let audioSize = null;
+
+    if (mediaType === "youtube") {
+        youtubeId = parseYoutubeId(req.body?.youtubeUrl);
+        if (!youtubeId) {
+            return res.status(400).json({ error: "Please paste a valid YouTube link" });
+        }
+    } else {
+        audioKey = String(req.body?.audioKey || "").trim();
+        if (!/^podcast-audio\/[a-zA-Z0-9._-]+$/.test(audioKey)) {
+            return res.status(400).json({ error: "Invalid MP3 upload" });
+        }
+
+        const owned = await sql`
+            SELECT id FROM podcast_uploads
+            WHERE object_key = ${audioKey}
+              AND host_email = ${verifiedCreatorEmail}
+            LIMIT 1;
+        `;
+        if (owned.length === 0) {
+            return res.status(403).json({ error: "MP3 upload not found" });
+        }
+
+        const used = await sql`
+            SELECT id FROM radio_episodes WHERE audio_key = ${audioKey} LIMIT 1;
+        `;
+        if (used.length > 0) {
+            return res.status(400).json({ error: "This MP3 is already used by another episode" });
+        }
+
+        try {
+            const { S3Client, HeadObjectCommand } = require("@aws-sdk/client-s3");
+            const s3 = new S3Client({
+                endpoint: process.env.AWS_ENDPOINT_URL_S3,
+                region: process.env.AWS_REGION,
+                credentials: {
+                    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+                },
+                forcePathStyle: true
+            });
+            const info = await s3.send(new HeadObjectCommand({
+                Bucket: "ossvarium-private-audio",
+                Key: audioKey
+            }));
+            audioSize = Number(info.ContentLength);
+            if (
+                info.ContentType !== "audio/mpeg" ||
+                !Number.isSafeInteger(audioSize) ||
+                audioSize <= 0 ||
+                audioSize > RADIO_MP3_MAX_BYTES
+            ) {
+                return res.status(400).json({ error: "MP3 must be 100 MB or smaller" });
+            }
+        } catch (headErr) {
+            console.error("Podcast MP3 check error:", headErr);
+            return res.status(400).json({ error: "MP3 upload was not completed. Please upload it again." });
+        }
+    }
+
+    const newStatus = host.trusted ? "published" : "pending";
+
+    const inserted = await sql`
+        INSERT INTO radio_episodes (
+            host_id, title, description, media_type, youtube_id, audio_key, audio_size,
+            bands, status, consent_at, published_at
+        )
+        VALUES (
+            ${host.id}, ${title}, ${description || null}, ${mediaType}, ${youtubeId}, ${audioKey}, ${audioSize},
+            ${JSON.stringify(bands)}::jsonb, ${newStatus}, NOW(),
+            ${newStatus === "published" ? new Date().toISOString() : null}
+        )
+        RETURNING id, status;
+    `;
+
+    if (newStatus === "pending" && process.env.RESEND_API_KEY) {
+        try {
+            await resend.emails.send({
+                from: "OSSVARIUM <verification@ossvarium.com>",
+                to: "contact@ossvarium.com",
+                subject: `📻 New radio episode awaiting approval: ${host.host_name} - "${title}"`,
+                text: `Host: ${host.host_name} (${host.email})\nEpisode: ${title}\nType: ${mediaType === "youtube" ? "YouTube" : "MP3"}\n\nReview it in the Admin Chamber → RADIO SHOWS.`
+            });
+        } catch (mailErr) {
+            console.warn("Radio episode notice email:", mailErr.message);
+        }
+    }
+
+    return res.status(200).json({
+        success: true,
+        episode: inserted[0],
+        episodes: await loadHostEpisodes()
+    });
+}
 
 // ---------------------------------
 // MY RELICS (GET)

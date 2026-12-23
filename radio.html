@@ -457,6 +457,73 @@
             border-color: #fff;
         }
 
+        .host-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .host-login-link {
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .host-consent label {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .host-consent input[type="checkbox"] {
+            width: auto;
+            margin-top: 3px;
+            accent-color: var(--glowing-red);
+        }
+
+        .show-bands {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin: -6px 0 14px;
+        }
+
+        .show-bands a {
+            color: var(--gold-accent);
+            text-decoration: none;
+        }
+
+        .show-bands a:hover {
+            text-decoration: underline;
+        }
+
+        .episode-progress {
+            margin: 0 0 14px;
+        }
+
+        .episode-progress-rail {
+            height: 6px;
+            background: #2a1010;
+            border-radius: 3px;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .episode-progress-fill {
+            height: 100%;
+            width: 0;
+            background: var(--glowing-red);
+        }
+
+        .episode-time {
+            font-size: 0.7rem;
+            color: #888;
+            margin-top: 4px;
+            text-align: right;
+        }
+
         .shows-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -1164,12 +1231,18 @@
     <section class="shows-section">
         <div class="section-header">
             <h2 class="section-title">☠ BROADCASTS &amp; PODCASTS ☠</h2>
-            <button class="host-apply-btn" onclick="openHostModal()">
-                + HOST A SHOW ON OSSVARIUM
-            </button>
+            <div class="host-actions">
+                <button class="host-apply-btn" onclick="openHostModal()">
+                    + HOST A SHOW ON OSSVARIUM
+                </button>
+                <a class="host-apply-btn host-login-link" href="host.html">🎙 HOST LOGIN</a>
+            </div>
         </div>
 
         <div class="shows-grid" id="showsGrid">
+
+            <!-- Host episodes (loaded from Admin-approved hosts) -->
+            <div id="hostEpisodes" style="display:contents;"></div>
 
                         <!-- Band Q&A: KRUSHYA -->
             <div class="show-card">
@@ -1278,7 +1351,7 @@
         <button class="modal-close-btn" onclick="closeHostModal()">&times;</button>
         <h3 class="modal-title">⚔ HOST A RADIO SHOW ⚔</h3>
         <p class="modal-intro">
-            Independent music producers, podcasters, and DJ curators: bring your underground show to Ossvarium Radio. Connect your audience and earn Pi tips directly.
+            Independent music producers, podcasters, and DJ curators: bring your underground show to Ossvarium Radio. Once approved, you publish your own episodes (YouTube link or MP3) from the Host Panel.
         </p>
 
         <form id="hostForm" onsubmit="submitHostApplication(event)">
@@ -1307,6 +1380,12 @@
 <input type="text" id="hostPiWallet" placeholder="G..." autocomplete="off">
 <small style="display:block; margin-top:6px; opacity:0.75;">Public address only. Never share your passphrase.</small>
 
+            </div>
+            <div class="form-group host-consent">
+                <label for="hostConsent">
+                    <input type="checkbox" id="hostConsent" required>
+                    I own this show or have permission to share it, including the music played in it, and I allow Ossvarium to publish it on Ossvarium Radio.
+                </label>
             </div>
 
             <button type="submit" class="radio-btn radio-btn-primary" style="width:100%; justify-content:center; margin-top:10px;">
@@ -1353,6 +1432,7 @@
 
                         radioAudio.addEventListener("play", () => {
                 isPlaying = true;
+                if (typeof pauseEpisodeAudio === "function") pauseEpisodeAudio();
                 const btn = document.getElementById("radioPlayBtn");
                 const stat = document.getElementById("radioStatus");
                 if (btn) btn.innerHTML = "❚❚ PAUSE";
@@ -1897,6 +1977,7 @@
         const id = (el && el.dataset.videoId) || "";
         if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
         if (radioAudio && !radioAudio.paused) radioAudio.pause();
+        pauseEpisodeAudio();
         document.getElementById("videoModalTitle").textContent = el.dataset.videoTitle || "";
         const frame = document.getElementById("videoModalFrame");
         frame.innerHTML = "";
@@ -1935,6 +2016,7 @@
         const showLink = document.getElementById("showLink").value;
         const hostEmail = document.getElementById("hostEmail").value;
         const hostPiWallet = document.getElementById("hostPiWallet").value;
+        const hostConsent = document.getElementById("hostConsent").checked;
 
         try {
             const res = await fetch("/api/submit-relic", {
@@ -1946,13 +2028,16 @@
                     showTitle,
                     demoUrl: showLink,
                     email: hostEmail,
+                    genre: showGenre,
+                    piWallet: hostPiWallet,
+                    consent: hostConsent,
                     description: `Genre Focus: ${showGenre || "Not specified"}\nPi Wallet: ${hostPiWallet || "Not specified"}\nDemo/Audio Link: ${showLink}`
                 })
             });
 
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.success) {
-                alert(`⛧ TRANSMISSION RECEIVED ⛧\n\nYour pitch for "${showTitle}" has been dispatched directly to the Archon (contact@ossvarium.com). We will review your demo transmission and reach out!`);
+                alert(`⛧ TRANSMISSION RECEIVED ⛧\n\nYour pitch for "${showTitle}" has been dispatched directly to the Archon (contact@ossvarium.com). Once your host account is approved, log in with this email on HOST LOGIN to publish your episodes.`);
                 closeHostModal();
                 e.target.reset();
             } else {
@@ -1979,6 +2064,171 @@
             submitBtn.textContent = originalText;
         }
     }
+
+    // ------------------------------------------
+    // HOST EPISODES (YouTube + MP3 from approved hosts)
+    // ------------------------------------------
+    let episodeAudio = null;
+    let episodeButton = null;
+
+    function escEp(value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function pauseEpisodeAudio() {
+        if (episodeAudio && !episodeAudio.paused) episodeAudio.pause();
+    }
+
+    function renderEpisodeBands(bands) {
+        const list = (bands || []).filter(b => b && b.name);
+        if (!list.length) return "";
+        return '<div class="show-bands">Featuring: ' + list.map(b => b.artist
+            ? '<a href="artist.html?artist=' + encodeURIComponent(b.artist) + '">' + escEp(b.name) + '</a>'
+            : '<span>' + escEp(b.name) + '</span>'
+        ).join(", ") + '</div>';
+    }
+
+    function renderHostEpisode(ep) {
+        const title = escEp(ep.title);
+        const host = escEp(ep.hostName) + (ep.showTitle ? " // " + escEp(ep.showTitle) : "");
+        const desc = ep.description ? '<div class="show-desc">' + escEp(ep.description) + '</div>' : "";
+        if (ep.mediaType === "youtube" && /^[A-Za-z0-9_-]{11}$/.test(ep.youtubeId || "")) {
+            const vid = escEp(ep.youtubeId);
+            return '<div class="show-card host-episode">' +
+                '<div>' +
+                    '<button type="button" class="show-video-thumb" data-video-id="' + vid + '" data-video-title="' + title + '" onclick="openVideoModal(this)" aria-label="Watch ' + title + '">' +
+                        '<img src="https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg" alt="" loading="lazy" decoding="async">' +
+                        '<span class="show-video-play" aria-hidden="true">&#9654;</span>' +
+                    '</button>' +
+                    '<div class="show-badge">VIDEO PODCAST</div>' +
+                    '<h3 class="show-title">' + title + '</h3>' +
+                    '<div class="show-host">Host: ' + host + '</div>' +
+                    desc + renderEpisodeBands(ep.bands) +
+                '</div>' +
+                '<div class="show-card-footer">' +
+                    '<span style="font-size:0.75rem; color:#888;">YOUTUBE</span>' +
+                    '<button class="show-play-btn" data-video-id="' + vid + '" data-video-title="' + title + '" onclick="openVideoModal(this)">▶ WATCH</button>' +
+                '</div>' +
+            '</div>';
+        }
+        if (ep.mediaType === "mp3") {
+            return '<div class="show-card host-episode">' +
+                '<div>' +
+                    '<div class="show-badge">AUDIO PODCAST</div>' +
+                    '<h3 class="show-title">' + title + '</h3>' +
+                    '<div class="show-host">Host: ' + host + '</div>' +
+                    desc + renderEpisodeBands(ep.bands) +
+                    '<div class="episode-progress" id="episodeProgress' + Number(ep.id) + '" hidden>' +
+                        '<div class="episode-progress-rail" onclick="seekEpisode(event, ' + Number(ep.id) + ')"><div class="episode-progress-fill"></div></div>' +
+                        '<div class="episode-time">0:00 / 0:00</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="show-card-footer">' +
+                    '<span style="font-size:0.75rem; color:#888;">MP3 EPISODE</span>' +
+                    '<button class="show-play-btn" data-episode-id="' + Number(ep.id) + '" onclick="toggleEpisode(this)">▶ LISTEN</button>' +
+                '</div>' +
+            '</div>';
+        }
+        return "";
+    }
+
+    async function loadHostEpisodes() {
+        const box = document.getElementById("hostEpisodes");
+        if (!box) return;
+        try {
+            const res = await fetch("/api/approved-relics?action=radio-episodes");
+            const data = await res.json();
+            if (!res.ok || !data.success || !Array.isArray(data.episodes)) return;
+            box.innerHTML = data.episodes.map(renderHostEpisode).join("");
+        } catch (err) {
+            console.warn("Host episodes unavailable:", err);
+        }
+    }
+
+    function episodeUi(id) {
+        return document.getElementById("episodeProgress" + id);
+    }
+
+    function setEpisodeButton(btn, playing) {
+        if (btn) btn.innerHTML = playing ? "❚❚ PAUSE" : "▶ LISTEN";
+    }
+
+    async function toggleEpisode(btn) {
+        const id = Number(btn.dataset.episodeId);
+        if (!id) return;
+
+        if (episodeAudio && episodeButton === btn) {
+            if (episodeAudio.paused) {
+                if (radioAudio && !radioAudio.paused) radioAudio.pause();
+                episodeAudio.play().catch(() => {});
+            } else {
+                episodeAudio.pause();
+            }
+            return;
+        }
+
+        if (episodeAudio) {
+            episodeAudio.pause();
+            setEpisodeButton(episodeButton, false);
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = "SUMMONING...";
+        try {
+            const res = await fetch("/api/approved-relics?action=radio-episode-audio&id=" + id);
+            const data = await res.json();
+            if (!res.ok || !data.audioUrl) throw new Error(data.error || "Episode unavailable");
+
+            if (!episodeAudio) {
+                episodeAudio = new Audio();
+                episodeAudio.preload = "metadata";
+                episodeAudio.addEventListener("play", () => {
+                    if (radioAudio && !radioAudio.paused) radioAudio.pause();
+                    setEpisodeButton(episodeButton, true);
+                });
+                episodeAudio.addEventListener("pause", () => setEpisodeButton(episodeButton, false));
+                episodeAudio.addEventListener("ended", () => setEpisodeButton(episodeButton, false));
+                episodeAudio.addEventListener("timeupdate", () => {
+                    const ui = episodeUi(episodeAudio.dataset.episodeId);
+                    if (!ui) return;
+                    const d = episodeAudio.duration || 0;
+                    const c = episodeAudio.currentTime || 0;
+                    const fill = ui.querySelector(".episode-progress-fill");
+                    if (fill && d > 0) fill.style.width = (c / d * 100) + "%";
+                    const t = ui.querySelector(".episode-time");
+                    if (t) t.textContent = formatTime(c) + " / " + formatTime(d);
+                });
+            }
+
+            document.querySelectorAll(".episode-progress").forEach(el => { el.hidden = true; });
+            episodeButton = btn;
+            episodeAudio.dataset.episodeId = String(id);
+            episodeAudio.src = data.audioUrl;
+            const ui = episodeUi(id);
+            if (ui) ui.hidden = false;
+            if (radioAudio && !radioAudio.paused) radioAudio.pause();
+            await episodeAudio.play();
+        } catch (err) {
+            console.warn("Episode playback error:", err);
+            btn.innerHTML = "▶ LISTEN";
+            alert("This episode could not be played right now. Please try again.");
+        } finally {
+            btn.disabled = false;
+            if (episodeAudio && episodeButton === btn && !episodeAudio.paused) setEpisodeButton(btn, true);
+        }
+    }
+
+    function seekEpisode(e, id) {
+        if (!episodeAudio || episodeAudio.dataset.episodeId !== String(id) || !episodeAudio.duration) return;
+        const rail = e.currentTarget;
+        const rect = rail.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        episodeAudio.currentTime = ratio * episodeAudio.duration;
+    }
+
+    window.addEventListener("DOMContentLoaded", loadHostEpisodes);
 
     // Launch on page load
     

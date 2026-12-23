@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Host Panel | OSSVARIUM Radio</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="images/ui/ossvarium-crest.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glowing-red: #e23a3a;
+            --parchment: #e8d8ce;
+            --gold-accent: #c5a059;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #060404 url('images/ui/catacomb-bg.jpg') repeat center center;
+            color: var(--parchment);
+            font-family: 'Cinzel', serif;
+        }
+        .host-wrap {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 32px 18px 80px;
+        }
+        .back-link {
+            display: inline-block;
+            color: #dfb8a4;
+            text-decoration: none;
+            font-size: 0.8rem;
+            letter-spacing: 2px;
+            border: 1px solid #873126;
+            background: #160e0e;
+            padding: 10px 18px;
+            margin-bottom: 24px;
+        }
+        h1 {
+            font-family: 'Cinzel Decorative', cursive;
+            color: var(--glowing-red);
+            text-align: center;
+            letter-spacing: 2px;
+            font-size: 1.7rem;
+            margin: 0 0 6px;
+        }
+        .lead {
+            text-align: center;
+            color: #aaa;
+            font-family: Georgia, serif;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            margin: 0 0 26px;
+        }
+        .panel {
+            background: rgba(17, 7, 7, 0.94);
+            border: 1px solid #3d1414;
+            border-radius: 6px;
+            padding: 22px;
+            margin-bottom: 22px;
+        }
+        .panel h2 {
+            font-size: 1rem;
+            letter-spacing: 2px;
+            color: var(--gold-accent);
+            margin: 0 0 16px;
+        }
+        .form-group { margin-bottom: 14px; }
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--gold-accent);
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+        .form-group input[type="text"],
+        .form-group input[type="email"],
+        .form-group input[type="url"],
+        .form-group input[type="file"],
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            background: #090303;
+            border: 1px solid #4a1818;
+            color: #fff;
+            border-radius: 4px;
+            font-family: Georgia, serif;
+            font-size: 1rem;
+        }
+        .form-group textarea { min-height: 90px; resize: vertical; }
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: var(--glowing-red);
+            box-shadow: 0 0 8px rgba(226, 58, 58, 0.4);
+        }
+        .hint { display: block; font-size: 0.75rem; color: #888; margin-top: 6px; font-family: Georgia, serif; }
+        .btn {
+            display: inline-block;
+            background: #2e0d0d;
+            border: 1px solid #8b1e1e;
+            color: var(--parchment);
+            padding: 11px 20px;
+            border-radius: 4px;
+            font-family: 'Cinzel', serif;
+            font-size: 0.85rem;
+            letter-spacing: 1.5px;
+            cursor: pointer;
+        }
+        .btn:hover { background: #4a1212; color: #fff; }
+        .btn:disabled { opacity: 0.6; cursor: wait; }
+        .btn-primary { background: #792020; border-color: #c62828; color: #fff; width: 100%; }
+        .btn-small { padding: 6px 12px; font-size: 0.72rem; }
+        .btn-link { background: transparent; border: none; color: #aaa; text-decoration: underline; padding: 6px 0; font-size: 0.75rem; }
+        .type-toggle { display: flex; gap: 10px; margin-bottom: 16px; }
+        .type-toggle label {
+            flex: 1;
+            text-align: center;
+            border: 1px solid #4a1818;
+            border-radius: 4px;
+            padding: 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+        .type-toggle input { display: none; }
+        .type-toggle input:checked + span { color: #fff; }
+        .type-toggle label:has(input:checked) { border-color: var(--glowing-red); background: #2e0d0d; }
+        .consent {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            font-family: Georgia, serif;
+            font-size: 0.85rem;
+            line-height: 1.45;
+            color: #ccc;
+            margin: 6px 0 16px;
+        }
+        .consent input { margin-top: 3px; accent-color: var(--glowing-red); width: 16px; height: 16px; flex: none; }
+        .msg { font-family: Georgia, serif; font-size: 0.9rem; line-height: 1.5; margin: 12px 0 0; }
+        .msg.error { color: #ff8a80; }
+        .msg.ok { color: #a5d6a7; }
+        .status-box { text-align: center; font-family: Georgia, serif; line-height: 1.6; color: #ccc; }
+        .who { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; color: #aaa; margin-bottom: 18px; }
+        .who strong { color: #fff; }
+        .badge { display: inline-block; font-size: 0.68rem; letter-spacing: 1px; padding: 3px 8px; border-radius: 3px; border: 1px solid #555; }
+        .badge.published { border-color: #2e7d32; color: #a5d6a7; }
+        .badge.pending { border-color: #c5a059; color: #e6cf9a; }
+        .badge.hidden, .badge.rejected { border-color: #8b1e1e; color: #ff8a80; }
+        .episode {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: flex-start;
+            border-top: 1px solid #2a1010;
+            padding: 12px 0;
+        }
+        .episode:first-child { border-top: none; }
+        .episode-title { color: #fff; font-size: 0.95rem; margin-bottom: 4px; }
+        .episode-meta { font-family: Georgia, serif; font-size: 0.8rem; color: #888; }
+        .progress { height: 6px; background: #2a1010; border-radius: 3px; overflow: hidden; margin-top: 10px; }
+        .progress div { height: 100%; width: 0; background: var(--glowing-red); transition: width 0.2s; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<div class="host-wrap">
+    <a href="radio.html" class="back-link">← BACK TO RADIO</a>
+
+    <h1>🎙 HOST PANEL</h1>
+    <p class="lead">Publish your show's episodes on Ossvarium Radio. Log in with the email your host account was approved with. No Pi account is needed.</p>
+
+    <!-- STEP 1: EMAIL -->
+    <section class="panel" id="loginPanel">
+        <h2>HOST LOGIN</h2>
+        <form id="emailForm">
+            <div class="form-group">
+                <label for="hostEmailInput">Host email</label>
+                <input type="email" id="hostEmailInput" required autocomplete="email" placeholder="you@example.com">
+            </div>
+            <button type="submit" class="btn btn-primary" id="sendCodeBtn">SEND LOGIN CODE</button>
+        </form>
+
+        <form id="codeForm" hidden>
+            <div class="form-group">
+                <label for="hostCodeInput">6-digit code from your email</label>
+                <input type="text" id="hostCodeInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" required>
+                <span class="hint">The code is valid for 10 minutes. Check your spam folder if you don't see it.</span>
+            </div>
+            <button type="submit" class="btn btn-primary" id="verifyCodeBtn">ENTER THE BOOTH</button>
+            <button type="button" class="btn-link" id="changeEmailBtn">Use another email</button>
+        </form>
+        <p class="msg" id="loginMsg" hidden></p>
+    </section>
+
+    <!-- NOT APPROVED -->
+    <section class="panel status-box" id="statusPanel" hidden></section>
+
+    <!-- STEP 2: PANEL -->
+    <div id="hostPanel" hidden>
+        <div class="who">
+            <span>Logged in as <strong id="hostWho"></strong></span>
+            <button type="button" class="btn btn-small" id="logoutBtn">LOG OUT</button>
+        </div>
+
+        <section class="panel">
+            <h2>NEW EPISODE</h2>
+            <p class="episode-meta" id="publishNote" style="margin:-6px 0 16px;"></p>
+            <form id="episodeForm">
+                <div class="type-toggle" role="radiogroup" aria-label="Episode type">
+                    <label><input type="radio" name="mediaType" value="youtube" checked><span>▶ YOUTUBE LINK</span></label>
+                    <label><input type="radio" name="mediaType" value="mp3"><span>♫ MP3 FILE</span></label>
+                </div>
+
+                <div class="form-group" id="youtubeGroup">
+                    <label for="youtubeUrlInput">YouTube link *</label>
+                    <input type="url" id="youtubeUrlInput" placeholder="https://www.youtube.com/watch?v=...">
+                </div>
+
+                <div class="form-group" id="mp3Group" hidden>
+                    <label for="mp3Input">MP3 file *</label>
+                    <input type="file" id="mp3Input" accept="audio/mpeg,.mp3">
+                    <span class="hint">MP3 only, up to 100 MB (about 1 hour at 192 kbps).</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="titleInput">Episode title *</label>
+                    <input type="text" id="titleInput" maxlength="150" required placeholder="e.g. Episode 12 – Finland Death Metal">
+                </div>
+
+                <div class="form-group">
+                    <label for="descInput">Description</label>
+                    <textarea id="descInput" maxlength="1500" placeholder="What is this episode about?"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="bandsInput">Bands featured (optional)</label>
+                    <input type="text" id="bandsInput" maxlength="400" placeholder="e.g. Denominate, Demon Christ">
+                    <span class="hint">Separate with commas, up to 6. Bands with a page on Ossvarium get a link to it.</span>
+                </div>
+
+                <label class="consent">
+                    <input type="checkbox" id="consentInput" required>
+                    <span>I own this episode or have permission to share it, including any music played in it, and I allow Ossvarium to publish it on Ossvarium Radio.</span>
+                </label>
+
+                <div class="progress" id="uploadProgress" hidden><div></div></div>
+                <button type="submit" class="btn btn-primary" id="submitEpisodeBtn" style="margin-top:12px;">PUBLISH EPISODE</button>
+                <p class="msg" id="episodeMsg" hidden></p>
+            </form>
+        </section>
+
+        <section class="panel">
+            <h2>YOUR EPISODES</h2>
+            <div id="episodeList"><p class="episode-meta">No episodes yet.</p></div>
+        </section>
+    </div>
+</div>
+
+<script src="host.js?v=1"></script>
+</body>
+</html>

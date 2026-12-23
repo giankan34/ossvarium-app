@@ -7,6 +7,54 @@ const {
 } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
+// ---------------------------------
+// RADIO HOSTS & EPISODES (shared table setup)
+// ---------------------------------
+async function ensureRadioTables(sql) {
+    await sql`
+        CREATE TABLE IF NOT EXISTS radio_hosts (
+            id SERIAL PRIMARY KEY,
+            email TEXT UNIQUE NOT NULL,
+            host_name TEXT NOT NULL,
+            show_title TEXT,
+            genre TEXT,
+            demo_url TEXT,
+            pi_wallet TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            trusted BOOLEAN NOT NULL DEFAULT FALSE,
+            consent_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    `;
+    await sql`
+        CREATE TABLE IF NOT EXISTS radio_episodes (
+            id SERIAL PRIMARY KEY,
+            host_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT,
+            media_type TEXT NOT NULL,
+            youtube_id TEXT,
+            audio_key TEXT,
+            audio_size BIGINT,
+            bands JSONB DEFAULT '[]'::jsonb,
+            status TEXT NOT NULL DEFAULT 'pending',
+            consent_at TIMESTAMPTZ NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            published_at TIMESTAMPTZ
+        );
+    `;
+    await sql`
+        CREATE TABLE IF NOT EXISTS podcast_uploads (
+            id SERIAL PRIMARY KEY,
+            object_key TEXT UNIQUE NOT NULL,
+            host_email TEXT NOT NULL,
+            file_size BIGINT,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    `;
+}
+
 module.exports = async function handler(req, res) {
     if (req.method !== "GET" && req.method !== "POST") {
     return res.status(405).json({
@@ -840,6 +888,155 @@ if (req.method === "POST" && (action === "record-payout" || action === "delete-p
 }
 
 
+        // ===== RADIO SHOWS (hosts & episodes) =====
+        if (
+            action === "radio-overview" ||
+            action === "radio-host-add" ||
+            action === "radio-host-update" ||
+            action === "radio-episode-update" ||
+            action === "radio-episode-audio"
+        ) {
+            if (!isAdmin) {
+                return res.status(403).json({ error: "Admin access required" });
+            }
+
+            const sql = neon(process.env.POSTGRES_URL);
+            await ensureRadioTables(sql);
+
+            let body = req.body;
+            if (typeof body === "string") {
+                try { body = JSON.parse(body); } catch (_) { body = {}; }
+            }
+            body = body || {};
+
+            const clean = (v, n) => String(v || "").replace(/<[^>]*>/g, "").trim().slice(0, n);
+
+            if (req.method === "GET" && action === "radio-overview") {
+                const hosts = await sql`
+                    SELECT h.id, h.email, h.host_name, h.show_title, h.genre, h.demo_url, h.pi_wallet,
+                           h.status, h.trusted, h.consent_at, h.created_at,
+                           COUNT(e.id) FILTER (WHERE e.status = 'published')::int AS published_count,
+                           COUNT(e.id) FILTER (WHERE e.status = 'pending')::int AS pending_count
+                    FROM radio_hosts h
+                    LEFT JOIN radio_episodes e ON e.host_id = h.id
+                    GROUP BY h.id
+                    ORDER BY (h.status = 'pending') DESC, h.created_at DESC;
+                `;
+                const episodes = await sql`
+                    SELECT e.id, e.title, e.description, e.media_type, e.youtube_id, e.audio_key, e.audio_size,
+                           e.bands, e.status, e.created_at, e.published_at,
+                           h.host_name, h.email AS host_email
+                    FROM radio_episodes e
+                    JOIN radio_hosts h ON h.id = e.host_id
+                    WHERE e.status <> 'removed'
+                    ORDER BY (e.status = 'pending') DESC, e.created_at DESC
+                    LIMIT 200;
+                `;
+                return res.status(200).json({ success: true, hosts, episodes });
+            }
+
+            if (req.method === "POST" && action === "radio-host-add") {
+                const email = clean(body.email, 200).toLowerCase();
+                const hostName = clean(body.hostName, 120);
+                const showTitle = clean(body.showTitle, 150);
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !hostName) {
+                    return res.status(400).json({ error: "Host name and a valid email are required" });
+                }
+                const trusted = body.trusted === true;
+                const rows = await sql`
+                    INSERT INTO radio_hosts (email, host_name, show_title, status, trusted)
+                    VALUES (${email}, ${hostName}, ${showTitle || null}, 'approved', ${trusted})
+                    ON CONFLICT (email) DO UPDATE SET
+                        host_name = EXCLUDED.host_name,
+                        show_title = COALESCE(EXCLUDED.show_title, radio_hosts.show_title),
+                        status = 'approved',
+                        trusted = EXCLUDED.trusted,
+                        updated_at = NOW()
+                    RETURNING id, email, host_name, status, trusted;
+                `;
+                return res.status(200).json({ success: true, host: rows[0] });
+            }
+
+            if (req.method === "POST" && action === "radio-host-update") {
+                const hostId = Number(body.hostId);
+                if (!Number.isSafeInteger(hostId) || hostId <= 0) {
+                    return res.status(400).json({ error: "Invalid host" });
+                }
+                const status = body.status;
+                if (status !== undefined && !["approved", "rejected", "suspended", "pending"].includes(status)) {
+                    return res.status(400).json({ error: "Invalid host status" });
+                }
+                const trusted = typeof body.trusted === "boolean" ? body.trusted : null;
+                const rows = await sql`
+                    UPDATE radio_hosts
+                    SET status = COALESCE(${status || null}::text, status),
+                        trusted = COALESCE(${trusted}::boolean, trusted),
+                        updated_at = NOW()
+                    WHERE id = ${hostId}
+                    RETURNING id, status, trusted;
+                `;
+                if (rows.length === 0) {
+                    return res.status(404).json({ error: "Host not found" });
+                }
+                return res.status(200).json({ success: true, host: rows[0] });
+            }
+
+            if (req.method === "POST" && action === "radio-episode-update") {
+                const episodeId = Number(body.episodeId);
+                const op = String(body.op || "");
+                const statusByOp = { publish: "published", hide: "hidden", reject: "rejected" };
+                if (!Number.isSafeInteger(episodeId) || episodeId <= 0 || !statusByOp[op]) {
+                    return res.status(400).json({ error: "Invalid episode action" });
+                }
+                const newStatus = statusByOp[op];
+                const rows = await sql`
+                    UPDATE radio_episodes
+                    SET status = ${newStatus},
+                        published_at = CASE
+                            WHEN ${newStatus}::text = 'published' THEN COALESCE(published_at, NOW())
+                            ELSE published_at
+                        END
+                    WHERE id = ${episodeId}
+                      AND status <> 'removed'
+                    RETURNING id, status;
+                `;
+                if (rows.length === 0) {
+                    return res.status(404).json({ error: "Episode not found" });
+                }
+                return res.status(200).json({ success: true, episode: rows[0] });
+            }
+
+            if (req.method === "GET" && action === "radio-episode-audio") {
+                const episodeId = Number(req.query?.id || requestUrl.searchParams.get("id"));
+                const rows = await sql`
+                    SELECT audio_key FROM radio_episodes
+                    WHERE id = ${Number.isSafeInteger(episodeId) ? episodeId : 0}
+                      AND media_type = 'mp3'
+                    LIMIT 1;
+                `;
+                if (rows.length === 0 || !rows[0].audio_key) {
+                    return res.status(404).json({ error: "Episode audio not found" });
+                }
+                const s3 = new S3Client({
+                    endpoint: process.env.AWS_ENDPOINT_URL_S3,
+                    region: process.env.AWS_REGION,
+                    credentials: {
+                        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+                    },
+                    forcePathStyle: true
+                });
+                const audioUrl = await getSignedUrl(
+                    s3,
+                    new GetObjectCommand({ Bucket: "ossvarium-private-audio", Key: rows[0].audio_key }),
+                    { expiresIn: 3600 }
+                );
+                return res.status(200).json({ success: true, audioUrl });
+            }
+
+            return res.status(405).json({ error: "Method not allowed" });
+        }
+
 if (req.method === "POST") {
     if (!isAdmin) {
         return res.status(403).json({
@@ -979,10 +1176,23 @@ if (req.method === "POST") {
     WHERE status = 'pending';
 `;
 
+        let pendingRadio = 0;
+        try {
+            const radioResult = await sql`
+                SELECT COUNT(*)::int AS count
+                FROM radio_episodes
+                WHERE status = 'pending';
+            `;
+            pendingRadio = radioResult[0].count;
+        } catch (_) {
+            // radio_episodes is created on first use of RADIO SHOWS
+        }
+
         return res.status(200).json({
     admin: true,
     pending: result[0].count,
-    pendingMerch: merchResult[0].count
+    pendingMerch: merchResult[0].count,
+    pendingRadio
 });
 
     } catch (error) {
