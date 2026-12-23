@@ -162,7 +162,8 @@
     b.addEventListener("click", async function (e) {
       e.preventDefault(); e.stopPropagation();
       if (!isPiBrowser && !localStorage.getItem(TOKEN_KEY)) {
-        toast("Open Ossvarium in Pi Browser to follow bands.");
+        if (window.OssPiGuide) window.OssPiGuide.show();
+        else toast("Open Ossvarium in Pi Browser to follow bands.");
         return;
       }
       var wasOn = state.on;
