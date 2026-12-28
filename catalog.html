@@ -150,6 +150,18 @@
       background: #562020;
     }
 
+    .relic-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    a.button.merch-button {
+      color: #e6b980;
+      border-color: #a3753b;
+    }
+
     #message {
       text-align: center;
       color: #bca29b;
@@ -329,13 +341,46 @@
       link.href = "/release.html?id=" +
   encodeURIComponent(relic.relic_id);
 
-      content.append(code, artist, release, meta, link);
+      const actions = document.createElement("div");
+      actions.className = "relic-actions";
+      actions.append(link);
+
+      const artistKey = String(relic.artist || "").trim().toLowerCase();
+      if (artistKey && merchArtists.has(artistKey)) {
+        const merchLink = document.createElement("a");
+        merchLink.className = "button merch-button";
+        merchLink.textContent = "MERCHSTORE";
+        merchLink.href = "/merch.html?artist=" +
+          encodeURIComponent(String(relic.artist).trim());
+        actions.append(merchLink);
+      }
+
+      content.append(code, artist, release, meta, actions);
       card.append(cover, content);
       catalog.append(card);
     });
   }
 
+  let merchArtists = new Set();
+
+  async function loadMerchArtists() {
+    try {
+      const response = await fetch("/api/submit-merch?action=catalog", { cache: "no-store" });
+      if (!response.ok) return;
+      const result = await response.json();
+      const products = Array.isArray(result.products) ? result.products : [];
+      merchArtists = new Set(
+        products
+          .map(product => String(product.artist_name || "").trim().toLowerCase())
+          .filter(Boolean)
+      );
+    } catch (error) {
+      console.warn("Merch list unavailable:", error);
+    }
+  }
+
   async function loadCatalog() {
+    const merchReady = loadMerchArtists();
     try {
       const response = await fetch(
         "/api/approved-relics",
@@ -365,6 +410,7 @@
         genre.append(option);
       });
 
+      await merchReady;
       renderEras();
       renderCatalog();
 
