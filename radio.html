@@ -631,6 +631,10 @@
             width: 100%;
             padding: 28px;
             position: relative;
+            max-height: calc(100vh - 40px);
+            max-height: calc(100dvh - 40px);
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
         }
 
         .modal-close-btn {
