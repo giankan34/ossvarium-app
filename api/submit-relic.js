@@ -586,7 +586,8 @@ if (
     const host = hostRows[0] || null;
 
     const loadHostEpisodes = async () => sql`
-        SELECT id, title, description, media_type, youtube_id, bands, status, created_at, published_at
+        SELECT id, title, description, media_type, youtube_id, (audio_key IS NOT NULL) AS has_audio,
+               bands, status, created_at, published_at
         FROM radio_episodes
         WHERE host_id = ${host.id}
           AND status <> 'removed'
@@ -676,32 +677,29 @@ if (
     let audioKey = null;
     let audioSize = null;
 
-    if (mediaType === "youtube") {
-        youtubeId = parseYoutubeId(req.body?.youtubeUrl);
-        if (!youtubeId) {
-            return res.status(400).json({ error: "Please paste a valid YouTube link" });
-        }
-    } else {
-        audioKey = String(req.body?.audioKey || "").trim();
-        if (!/^podcast-audio\/[a-zA-Z0-9._-]+$/.test(audioKey)) {
-            return res.status(400).json({ error: "Invalid MP3 upload" });
+    // MP3 check: used for MP3 episodes and for the optional
+    // audio version of a YouTube episode (plays with the screen locked)
+    const checkPodcastMp3 = async (rawKey) => {
+        const key = String(rawKey || "").trim();
+        if (!/^podcast-audio\/[a-zA-Z0-9._-]+$/.test(key)) {
+            return { error: "Invalid MP3 upload", code: 400 };
         }
 
         const owned = await sql`
             SELECT id FROM podcast_uploads
-            WHERE object_key = ${audioKey}
+            WHERE object_key = ${key}
               AND host_email = ${verifiedCreatorEmail}
             LIMIT 1;
         `;
         if (owned.length === 0) {
-            return res.status(403).json({ error: "MP3 upload not found" });
+            return { error: "MP3 upload not found", code: 403 };
         }
 
         const used = await sql`
-            SELECT id FROM radio_episodes WHERE audio_key = ${audioKey} LIMIT 1;
+            SELECT id FROM radio_episodes WHERE audio_key = ${key} LIMIT 1;
         `;
         if (used.length > 0) {
-            return res.status(400).json({ error: "This MP3 is already used by another episode" });
+            return { error: "This MP3 is already used by another episode", code: 400 };
         }
 
         try {
@@ -717,21 +715,41 @@ if (
             });
             const info = await s3.send(new HeadObjectCommand({
                 Bucket: "ossvarium-private-audio",
-                Key: audioKey
+                Key: key
             }));
-            audioSize = Number(info.ContentLength);
+            const size = Number(info.ContentLength);
             if (
                 info.ContentType !== "audio/mpeg" ||
-                !Number.isSafeInteger(audioSize) ||
-                audioSize <= 0 ||
-                audioSize > RADIO_MP3_MAX_BYTES
+                !Number.isSafeInteger(size) ||
+                size <= 0 ||
+                size > RADIO_MP3_MAX_BYTES
             ) {
-                return res.status(400).json({ error: "MP3 must be 100 MB or smaller" });
+                return { error: "MP3 must be 100 MB or smaller", code: 400 };
             }
+            return { key, size };
         } catch (headErr) {
             console.error("Podcast MP3 check error:", headErr);
-            return res.status(400).json({ error: "MP3 upload was not completed. Please upload it again." });
+            return { error: "MP3 upload was not completed. Please upload it again.", code: 400 };
         }
+    };
+
+    if (mediaType === "youtube") {
+        youtubeId = parseYoutubeId(req.body?.youtubeUrl);
+        if (!youtubeId) {
+            return res.status(400).json({ error: "Please paste a valid YouTube link" });
+        }
+        // Optional audio version of the same episode
+        if (req.body?.audioKey) {
+            const mp3 = await checkPodcastMp3(req.body.audioKey);
+            if (mp3.error) return res.status(mp3.code).json({ error: mp3.error });
+            audioKey = mp3.key;
+            audioSize = mp3.size;
+        }
+    } else {
+        const mp3 = await checkPodcastMp3(req.body?.audioKey);
+        if (mp3.error) return res.status(mp3.code).json({ error: mp3.error });
+        audioKey = mp3.key;
+        audioSize = mp3.size;
     }
 
     const newStatus = host.trusted ? "published" : "pending";
@@ -755,7 +773,7 @@ if (
                 from: "OSSVARIUM <verification@ossvarium.com>",
                 to: "contact@ossvarium.com",
                 subject: `📻 New radio episode awaiting approval: ${host.host_name} - "${title}"`,
-                text: `Host: ${host.host_name} (${host.email})\nEpisode: ${title}\nType: ${mediaType === "youtube" ? "YouTube" : "MP3"}\n\nReview it in the Admin Chamber → RADIO SHOWS.`
+                text: `Host: ${host.host_name} (${host.email})\nEpisode: ${title}\nType: ${mediaType === "youtube" ? (audioKey ? "YouTube + MP3" : "YouTube") : "MP3"}\n\nReview it in the Admin Chamber → RADIO SHOWS.`
             });
         } catch (mailErr) {
             console.warn("Radio episode notice email:", mailErr.message);

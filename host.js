@@ -88,7 +88,7 @@
         }
         box.innerHTML = episodes.map(ep => {
             const date = new Date(ep.published_at || ep.created_at).toLocaleDateString();
-            const type = ep.media_type === "youtube" ? "YouTube" : "MP3";
+            const type = ep.media_type === "youtube" ? (ep.has_audio ? "YouTube + MP3" : "YouTube") : "MP3";
             const bands = Array.isArray(ep.bands) && ep.bands.length ? " · " + ep.bands.map(esc).join(", ") : "";
             return '<div class="episode">' +
                 '<div>' +
@@ -212,6 +212,7 @@
             const isMp3 = currentType() === "mp3";
             $("youtubeGroup").hidden = isMp3;
             $("mp3Group").hidden = !isMp3;
+            $("audioVersionGroup").hidden = isMp3;
         });
     });
 
@@ -229,6 +230,43 @@
             xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
             xhr.send(file);
         });
+    }
+
+    async function uploadMp3(file) {
+        const btn = $("submitEpisodeBtn");
+        const bar = $("uploadProgress");
+        const fill = bar.querySelector("div");
+        const isMp3 = file.type === "audio/mpeg" || /\.mp3$/i.test(file.name);
+        if (!isMp3) throw new Error("Only MP3 files are accepted.");
+        if (file.size > MP3_MAX_BYTES) throw new Error("This MP3 is larger than 100 MB.");
+
+        btn.textContent = "PREPARING UPLOAD...";
+        const session = getSession();
+        const urlRes = await fetch("/api/audio-upload-url", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "x-creator-session": session ? session.token : ""
+            },
+            body: JSON.stringify({
+                uploadPurpose: "podcast",
+                fileName: file.name,
+                contentType: "audio/mpeg",
+                fileSize: file.size
+            })
+        });
+        const urlData = await urlRes.json().catch(() => ({}));
+        if (!urlRes.ok || !urlData.uploadUrl) throw new Error(urlData.error || "Upload could not start.");
+
+        bar.hidden = false;
+        fill.style.width = "0%";
+        btn.textContent = "UPLOADING 0%";
+        await uploadWithProgress(urlData.uploadUrl, file, (ratio) => {
+            const pct = Math.round(ratio * 100);
+            fill.style.width = pct + "%";
+            btn.textContent = "UPLOADING " + pct + "%";
+        });
+        return urlData.objectKey;
     }
 
     $("episodeForm").addEventListener("submit", async (e) => {
@@ -260,41 +298,13 @@
             if (mediaType === "youtube") {
                 payload.youtubeUrl = $("youtubeUrlInput").value.trim();
                 if (!payload.youtubeUrl) throw new Error("Please paste the YouTube link.");
+                const audioFile = $("audioVersionInput").files[0];
+                if (audioFile) payload.audioKey = await uploadMp3(audioFile);
                 btn.textContent = "PUBLISHING...";
             } else {
                 const file = $("mp3Input").files[0];
                 if (!file) throw new Error("Please choose an MP3 file.");
-                const isMp3 = file.type === "audio/mpeg" || /\.mp3$/i.test(file.name);
-                if (!isMp3) throw new Error("Only MP3 files are accepted.");
-                if (file.size > MP3_MAX_BYTES) throw new Error("This MP3 is larger than 100 MB.");
-
-                btn.textContent = "PREPARING UPLOAD...";
-                const session = getSession();
-                const urlRes = await fetch("/api/audio-upload-url", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "x-creator-session": session ? session.token : ""
-                    },
-                    body: JSON.stringify({
-                        uploadPurpose: "podcast",
-                        fileName: file.name,
-                        contentType: "audio/mpeg",
-                        fileSize: file.size
-                    })
-                });
-                const urlData = await urlRes.json().catch(() => ({}));
-                if (!urlRes.ok || !urlData.uploadUrl) throw new Error(urlData.error || "Upload could not start.");
-
-                bar.hidden = false;
-                fill.style.width = "0%";
-                btn.textContent = "UPLOADING 0%";
-                await uploadWithProgress(urlData.uploadUrl, file, (ratio) => {
-                    const pct = Math.round(ratio * 100);
-                    fill.style.width = pct + "%";
-                    btn.textContent = "UPLOADING " + pct + "%";
-                });
-                payload.audioKey = urlData.objectKey;
+                payload.audioKey = await uploadMp3(file);
                 btn.textContent = "PUBLISHING...";
             }
 
@@ -303,6 +313,7 @@
             $("episodeForm").reset();
             $("youtubeGroup").hidden = false;
             $("mp3Group").hidden = true;
+            $("audioVersionGroup").hidden = false;
             showMsg(msg, data.episode && data.episode.status === "published"
                 ? "Your episode is live on Ossvarium Radio."
                 : "Your episode was sent and is awaiting approval.", "ok");

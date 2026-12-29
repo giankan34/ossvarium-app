@@ -51,7 +51,8 @@ module.exports = async function handler(req, res) {
 
             if (req.query.action === "radio-episodes") {
                 const rows = await sql`
-                    SELECT e.id, e.title, e.description, e.media_type, e.youtube_id, e.bands,
+                    SELECT e.id, e.title, e.description, e.media_type, e.youtube_id,
+                           (e.audio_key IS NOT NULL) AS has_audio, e.bands,
                            e.published_at, h.host_name, h.show_title
                     FROM radio_episodes e
                     JOIN radio_hosts h ON h.id = e.host_id
@@ -84,6 +85,7 @@ module.exports = async function handler(req, res) {
                     description: r.description || "",
                     mediaType: r.media_type,
                     youtubeId: r.media_type === "youtube" ? r.youtube_id : null,
+                    hasAudio: r.has_audio === true,
                     hostName: r.host_name,
                     showTitle: r.show_title || "",
                     publishedAt: r.published_at,
@@ -109,7 +111,7 @@ module.exports = async function handler(req, res) {
                 JOIN radio_hosts h ON h.id = e.host_id
                 WHERE e.id = ${episodeId}
                   AND e.status = 'published'
-                  AND e.media_type = 'mp3'
+                  AND e.audio_key IS NOT NULL
                   AND h.status = 'approved'
                 LIMIT 1;
             `;

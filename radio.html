@@ -524,10 +524,69 @@
             text-align: right;
         }
 
+        .shows-section { scroll-margin-top: 16px; }
+
+        .shows-carousel-wrap { position: relative; }
+
         .shows-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 20px;
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            padding: 4px 2px 14px;
+            scrollbar-width: thin;
+            scrollbar-color: #5a2222 transparent;
+        }
+
+        .shows-grid .show-card {
+            flex: 0 0 min(300px, 82vw);
+            scroll-snap-align: start;
+            box-sizing: border-box;
+        }
+
+        .shows-grid .show-card:hover { transform: none; }
+
+        .shows-hint {
+            font-family: 'Cinzel', serif;
+            font-size: 0.7rem;
+            letter-spacing: 2px;
+            color: #8a6a55;
+            margin: -8px 0 10px;
+        }
+
+        .shows-nav-btn {
+            position: absolute;
+            top: 40%;
+            z-index: 3;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1px solid #631b1b;
+            background: rgba(20, 6, 6, 0.92);
+            color: var(--parchment);
+            font-size: 1rem;
+            cursor: pointer;
+            display: none;
+        }
+        .shows-nav-btn.prev { left: -10px; }
+        .shows-nav-btn.next { right: -10px; }
+        @media (hover: hover) and (min-width: 700px) {
+            .shows-nav-btn { display: block; }
+        }
+
+        .show-btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+        .show-play-btn.listen-btn {
+            border-color: var(--gold-accent);
+            color: var(--gold-accent);
+        }
+        .show-play-btn.listen-btn:hover { color: #fff; }
+
+        .show-pocket-note {
+            font-size: 0.7rem;
+            color: #8a7a6a;
+            margin: -6px 0 12px;
         }
 
         .show-card {
@@ -1232,7 +1291,7 @@
     </div>
 
     <!-- SHOWS & PODCASTS -->
-    <section class="shows-section">
+    <section class="shows-section" id="podcasts">
         <div class="section-header">
             <h2 class="section-title">☠ BROADCASTS &amp; PODCASTS ☠</h2>
             <div class="host-actions">
@@ -1243,6 +1302,10 @@
             </div>
         </div>
 
+        <div class="shows-hint">SWIPE → &nbsp;·&nbsp; ▶ WATCH OR 🎧 LISTEN</div>
+        <div class="shows-carousel-wrap">
+        <button type="button" class="shows-nav-btn prev" onclick="scrollShows(-1)" aria-label="Previous episodes">❮</button>
+        <button type="button" class="shows-nav-btn next" onclick="scrollShows(1)" aria-label="More episodes">❯</button>
         <div class="shows-grid" id="showsGrid">
 
             <!-- Host episodes (loaded from Admin-approved hosts) -->
@@ -1332,6 +1395,7 @@
                     </button>
                 </div>
             </div>
+        </div>
         </div>
     </section>
 
@@ -1446,6 +1510,7 @@
                 if (fPlay) fPlay.innerHTML = "❚❚";
                 if (fDot) fDot.classList.add("pulsing");
                 checkFloatingBarVisibility();
+                if (currentPlaylist && currentPlaylist[currentTrackIndex]) updateMediaSession(currentPlaylist[currentTrackIndex]);
                 if ('mediaSession' in navigator) navigator.mediaSession.playbackState = "playing";
             });
 
@@ -1886,6 +1951,9 @@
             navigator.mediaSession.setActionHandler('pause', () => toggleRadioPlay());
             navigator.mediaSession.setActionHandler('nexttrack', () => nextRadioTrack());
             navigator.mediaSession.setActionHandler('previoustrack', () => prevRadioTrack());
+            ['seekbackward', 'seekforward', 'seekto'].forEach((k) => {
+                try { navigator.mediaSession.setActionHandler(k, null); } catch (e) {}
+            });
         } catch (err) {
             console.warn("MediaSession update error:", err);
         }
@@ -2094,48 +2162,98 @@
         ).join(", ") + '</div>';
     }
 
+    function renderEpisodeProgress(ep) {
+        return '<div class="episode-progress" id="episodeProgress' + Number(ep.id) + '" hidden>' +
+            '<div class="episode-progress-rail" onclick="seekEpisode(event, ' + Number(ep.id) + ')"><div class="episode-progress-fill"></div></div>' +
+            '<div class="episode-time">0:00 / 0:00</div>' +
+        '</div>';
+    }
+
+    function renderListenButton(ep, title, host, art) {
+        return '<button class="show-play-btn listen-btn" data-episode-id="' + Number(ep.id) + '"' +
+            ' data-episode-title="' + title + '" data-episode-host="' + host + '" data-episode-art="' + art + '"' +
+            ' onclick="toggleEpisode(this)">🎧 LISTEN</button>';
+    }
+
     function renderHostEpisode(ep) {
         const title = escEp(ep.title);
         const host = escEp(ep.hostName) + (ep.showTitle ? " // " + escEp(ep.showTitle) : "");
         const desc = ep.description ? '<div class="show-desc">' + escEp(ep.description) + '</div>' : "";
-        if (ep.mediaType === "youtube" && /^[A-Za-z0-9_-]{11}$/.test(ep.youtubeId || "")) {
-            const vid = escEp(ep.youtubeId);
-            return '<div class="show-card host-episode">' +
-                '<div>' +
-                    '<button type="button" class="show-video-thumb" data-video-id="' + vid + '" data-video-title="' + title + '" onclick="openVideoModal(this)" aria-label="Watch ' + title + '">' +
-                        '<img src="https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg" alt="" loading="lazy" decoding="async">' +
-                        '<span class="show-video-play" aria-hidden="true">&#9654;</span>' +
-                    '</button>' +
-                    '<div class="show-badge">VIDEO PODCAST</div>' +
-                    '<h3 class="show-title">' + title + '</h3>' +
-                    '<div class="show-host">Host: ' + host + '</div>' +
-                    desc + renderEpisodeBands(ep.bands) +
-                '</div>' +
-                '<div class="show-card-footer">' +
-                    '<span style="font-size:0.75rem; color:#888;">YOUTUBE</span>' +
-                    '<button class="show-play-btn" data-video-id="' + vid + '" data-video-title="' + title + '" onclick="openVideoModal(this)">▶ WATCH</button>' +
-                '</div>' +
-            '</div>';
+        const hasVideo = ep.mediaType === "youtube" && /^[A-Za-z0-9_-]{11}$/.test(ep.youtubeId || "");
+        const hasAudio = ep.mediaType === "mp3" || ep.hasAudio === true;
+        if (!hasVideo && !hasAudio) return "";
+
+        const vid = hasVideo ? escEp(ep.youtubeId) : "";
+        const art = hasVideo ? "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg" : "";
+        const badge = hasVideo && hasAudio ? "VIDEO + AUDIO PODCAST" : (hasVideo ? "VIDEO PODCAST" : "AUDIO PODCAST");
+        const label = hasVideo && hasAudio ? "YOUTUBE + MP3" : (hasVideo ? "YOUTUBE" : "MP3 EPISODE");
+
+        const thumb = hasVideo
+            ? '<button type="button" class="show-video-thumb" data-video-id="' + vid + '" data-video-title="' + title + '" onclick="openVideoModal(this)" aria-label="Watch ' + title + '">' +
+                '<img src="' + art + '" alt="" loading="lazy" decoding="async">' +
+                '<span class="show-video-play" aria-hidden="true">&#9654;</span>' +
+              '</button>'
+            : "";
+
+        const buttons = [];
+        if (hasVideo) {
+            buttons.push('<button class="show-play-btn" data-video-id="' + vid + '" data-video-title="' + title + '" onclick="openVideoModal(this)">▶ WATCH</button>');
         }
-        if (ep.mediaType === "mp3") {
-            return '<div class="show-card host-episode">' +
-                '<div>' +
-                    '<div class="show-badge">AUDIO PODCAST</div>' +
-                    '<h3 class="show-title">' + title + '</h3>' +
-                    '<div class="show-host">Host: ' + host + '</div>' +
-                    desc + renderEpisodeBands(ep.bands) +
-                    '<div class="episode-progress" id="episodeProgress' + Number(ep.id) + '" hidden>' +
-                        '<div class="episode-progress-rail" onclick="seekEpisode(event, ' + Number(ep.id) + ')"><div class="episode-progress-fill"></div></div>' +
-                        '<div class="episode-time">0:00 / 0:00</div>' +
-                    '</div>' +
-                '</div>' +
-                '<div class="show-card-footer">' +
-                    '<span style="font-size:0.75rem; color:#888;">MP3 EPISODE</span>' +
-                    '<button class="show-play-btn" data-episode-id="' + Number(ep.id) + '" onclick="toggleEpisode(this)">▶ LISTEN</button>' +
-                '</div>' +
-            '</div>';
+        if (hasAudio) buttons.push(renderListenButton(ep, title, host, art));
+
+        return '<div class="show-card host-episode">' +
+            '<div>' +
+                thumb +
+                '<div class="show-badge">' + badge + '</div>' +
+                '<h3 class="show-title">' + title + '</h3>' +
+                '<div class="show-host">Host: ' + host + '</div>' +
+                desc + renderEpisodeBands(ep.bands) +
+                (hasAudio ? '<div class="show-pocket-note">🎧 LISTEN keeps playing with the screen locked.</div>' : "") +
+                (hasAudio ? renderEpisodeProgress(ep) : "") +
+            '</div>' +
+            '<div class="show-card-footer">' +
+                '<span style="font-size:0.75rem; color:#888;">' + label + '</span>' +
+                '<div class="show-btn-row">' + buttons.join("") + '</div>' +
+            '</div>' +
+        '</div>';
+    }
+
+    function scrollShows(dir) {
+        const grid = document.getElementById("showsGrid");
+        if (!grid) return;
+        grid.scrollBy({ left: dir * Math.max(260, grid.clientWidth * 0.8), behavior: "smooth" });
+    }
+
+    // Lock-screen / notification controls for a podcast episode
+    function setEpisodeMediaSession(btn) {
+        if (!('mediaSession' in navigator) || !btn) return;
+        const decode = (v) => { const t = document.createElement("textarea"); t.innerHTML = v || ""; return t.value; };
+        const art = btn.dataset.episodeArt || new URL("images/ui/ossvarium-crest.png", window.location.origin).href;
+        try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: decode(btn.dataset.episodeTitle) || "Podcast episode",
+                artist: decode(btn.dataset.episodeHost) || "Ossvarium Radio",
+                album: "Ossvarium Radio // Podcasts",
+                artwork: [{ src: art, sizes: "480x360", type: "image/jpeg" }]
+            });
+            navigator.mediaSession.setActionHandler('play', () => { if (episodeAudio) episodeAudio.play().catch(() => {}); });
+            navigator.mediaSession.setActionHandler('pause', () => { if (episodeAudio) episodeAudio.pause(); });
+            navigator.mediaSession.setActionHandler('seekbackward', (d) => {
+                if (episodeAudio) episodeAudio.currentTime = Math.max(0, episodeAudio.currentTime - ((d && d.seekOffset) || 15));
+            });
+            navigator.mediaSession.setActionHandler('seekforward', (d) => {
+                if (episodeAudio && episodeAudio.duration) episodeAudio.currentTime = Math.min(episodeAudio.duration - 1, episodeAudio.currentTime + ((d && d.seekOffset) || 30));
+            });
+            try {
+                navigator.mediaSession.setActionHandler('seekto', (d) => {
+                    if (episodeAudio && d && typeof d.seekTime === "number") episodeAudio.currentTime = d.seekTime;
+                });
+            } catch (e) {}
+            navigator.mediaSession.setActionHandler('nexttrack', null);
+            navigator.mediaSession.setActionHandler('previoustrack', null);
+        } catch (err) {
+            console.warn("Episode MediaSession error:", err);
         }
-        return "";
     }
 
     async function loadHostEpisodes() {
@@ -2146,6 +2264,9 @@
             const data = await res.json();
             if (!res.ok || !data.success || !Array.isArray(data.episodes)) return;
             box.innerHTML = data.episodes.map(renderHostEpisode).join("");
+            // New episodes come first: start the carousel at the newest one
+            const grid = document.getElementById("showsGrid");
+            if (grid) requestAnimationFrame(() => { grid.scrollLeft = 0; });
         } catch (err) {
             console.warn("Host episodes unavailable:", err);
         }
@@ -2156,7 +2277,7 @@
     }
 
     function setEpisodeButton(btn, playing) {
-        if (btn) btn.innerHTML = playing ? "❚❚ PAUSE" : "▶ LISTEN";
+        if (btn) btn.innerHTML = playing ? "❚❚ PAUSE" : "🎧 LISTEN";
     }
 
     async function toggleEpisode(btn) {
@@ -2191,8 +2312,13 @@
                 episodeAudio.addEventListener("play", () => {
                     if (radioAudio && !radioAudio.paused) radioAudio.pause();
                     setEpisodeButton(episodeButton, true);
+                    setEpisodeMediaSession(episodeButton);
+                    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = "playing";
                 });
-                episodeAudio.addEventListener("pause", () => setEpisodeButton(episodeButton, false));
+                episodeAudio.addEventListener("pause", () => {
+                    setEpisodeButton(episodeButton, false);
+                    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = "paused";
+                });
                 episodeAudio.addEventListener("ended", () => setEpisodeButton(episodeButton, false));
                 episodeAudio.addEventListener("timeupdate", () => {
                     const ui = episodeUi(episodeAudio.dataset.episodeId);
@@ -2216,7 +2342,7 @@
             await episodeAudio.play();
         } catch (err) {
             console.warn("Episode playback error:", err);
-            btn.innerHTML = "▶ LISTEN";
+            btn.innerHTML = "🎧 LISTEN";
             alert("This episode could not be played right now. Please try again.");
         } finally {
             btn.disabled = false;

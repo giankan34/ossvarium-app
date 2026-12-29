@@ -219,6 +219,12 @@
                     <input type="url" id="youtubeUrlInput" placeholder="https://www.youtube.com/watch?v=...">
                 </div>
 
+                <div class="form-group" id="audioVersionGroup">
+                    <label for="audioVersionInput">Audio version (MP3, optional)</label>
+                    <input type="file" id="audioVersionInput" accept="audio/mpeg,.mp3">
+                    <span class="hint">The same episode as MP3, up to 100 MB. Listeners can then choose LISTEN and keep playing with the phone in their pocket. YouTube videos stop when the screen locks.</span>
+                </div>
+
                 <div class="form-group" id="mp3Group" hidden>
                     <label for="mp3Input">MP3 file *</label>
                     <input type="file" id="mp3Input" accept="audio/mpeg,.mp3">
@@ -259,6 +265,6 @@
     </div>
 </div>
 
-<script src="host.js?v=1"></script>
+<script src="host.js?v=2"></script>
 </body>
 </html>

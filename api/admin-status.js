@@ -1011,7 +1011,7 @@ if (req.method === "POST" && (action === "record-payout" || action === "delete-p
                 const rows = await sql`
                     SELECT audio_key FROM radio_episodes
                     WHERE id = ${Number.isSafeInteger(episodeId) ? episodeId : 0}
-                      AND media_type = 'mp3'
+                      AND audio_key IS NOT NULL
                     LIMIT 1;
                 `;
                 if (rows.length === 0 || !rows[0].audio_key) {

@@ -1429,14 +1429,15 @@ function radioBtn(label, onclick, color) {
 }
 
 function radioEpisodeMedia(ep) {
+    const parts = [];
     if (ep.media_type === "youtube" && /^[A-Za-z0-9_-]{11}$/.test(ep.youtube_id || "")) {
-        return `<a href="https://www.youtube.com/watch?v=${escapeHtml(ep.youtube_id)}" target="_blank" rel="noopener noreferrer" style="color:#d4af37;">▶ YouTube</a>`;
+        parts.push(`<a href="https://www.youtube.com/watch?v=${escapeHtml(ep.youtube_id)}" target="_blank" rel="noopener noreferrer" style="color:#d4af37;">▶ YouTube</a>`);
     }
-    if (ep.media_type === "mp3") {
+    if (ep.audio_key) {
         const mb = ep.audio_size ? ` (${(Number(ep.audio_size) / 1048576).toFixed(1)} MB)` : "";
-        return `<button type="button" onclick="previewRadioEpisode(this, ${Number(ep.id)})" style="background:#200b0b; border:1px solid #592020; color:#d4af37; font-size:11px; padding:4px 9px; border-radius:4px; cursor:pointer;">▶ MP3${mb}</button>`;
+        parts.push(`<button type="button" onclick="previewRadioEpisode(this, ${Number(ep.id)})" style="background:#200b0b; border:1px solid #592020; color:#d4af37; font-size:11px; padding:4px 9px; border-radius:4px; cursor:pointer;">▶ MP3${mb}</button>`);
     }
-    return "—";
+    return parts.length ? parts.join('<div style="height:4px;"></div>') : "—";
 }
 
 function radioEpisodeRow(ep, withActions) {
