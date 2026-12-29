@@ -307,6 +307,186 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
   <div class="new-relics-track" id="newRelicsTrack"></div>
 </div>
 
+<!-- Long genre names (e.g. Deathgrind/goregrind) wrap instead of widening the page on phones -->
+<style>
+  #releaseContainer .genre-title { overflow-wrap:anywhere; word-break:break-word; }
+  @media (max-width:480px) { #releaseContainer .genre-title { font-size:26px; } }
+</style>
+<!-- PODCASTS CAROUSEL (Radio host episodes: WATCH / LISTEN right on the homepage) -->
+<style>
+  .hp-pod-box { margin: 0 0 22px; }
+  .hp-pod-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .hp-pod-title { color:#ff6666; font-size:12px; font-family:'Cinzel', serif; letter-spacing:2px; font-weight:700; }
+  .hp-pod-all { color:#d69888; font-size:12px; letter-spacing:1px; text-decoration:none; white-space:nowrap; }
+  .hp-pod-track { display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; padding:2px 2px 10px; -webkit-overflow-scrolling:touch; }
+  .hp-pod-card { flex:0 0 230px; width:230px; align-self:flex-start; scroll-snap-align:start; color:#fff; background:rgba(20,8,8,0.9); border:1px solid #5a2222; border-radius:10px; padding:8px; box-sizing:border-box; }
+  .hp-pod-thumb { position:relative; display:block; width:100%; height:129px; padding:0; border:0; border-radius:6px; overflow:hidden; background:#120707; cursor:pointer; }
+  .hp-pod-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .hp-pod-thumb .hp-pod-noart { width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#7d443b; font-size:34px; }
+  .hp-pod-play { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:44px; height:44px; border-radius:50%; background:rgba(0,0,0,.65); border:1px solid #ff5555; color:#ff8888; display:flex; align-items:center; justify-content:center; font-size:16px; }
+  .hp-pod-badge { display:inline-block; margin-top:8px; background:#b33939; color:#fff; font-size:9px; font-weight:700; letter-spacing:1px; padding:2px 7px; border-radius:8px; }
+  .hp-pod-name { font-family:'Cinzel', serif; font-size:13px; font-weight:700; margin-top:6px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .hp-pod-host { color:#c7a3a3; font-size:12px; font-style:italic; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hp-pod-btns { display:flex; gap:6px; margin-top:8px; }
+  .hp-pod-btns button { flex:1; min-height:34px; background:#1a0707; color:#ff8888; border:1px solid #ff5555; border-radius:6px; font-family:'Cinzel', serif; font-size:11px; font-weight:700; letter-spacing:1px; cursor:pointer; }
+  .hp-pod-btns button:disabled { opacity:.6; cursor:wait; }
+  .hp-pod-prog { margin-top:8px; }
+  .hp-pod-rail { height:6px; background:#2a1010; border-radius:3px; cursor:pointer; overflow:hidden; }
+  .hp-pod-fill { height:100%; width:0; background:#ff5555; }
+  .hp-pod-time { color:#a07a7a; font-size:10px; margin-top:4px; text-align:right; }
+  .hp-pod-all-card { flex:0 0 120px; align-self:stretch; scroll-snap-align:start; display:flex; align-items:center; justify-content:center; text-align:center; text-decoration:none; color:#ff8888; font-family:'Cinzel', serif; font-size:12px; font-weight:700; letter-spacing:1px; border:1px dashed #5a2222; border-radius:10px; padding:10px; }
+  #hpPodModal { position:fixed; inset:0; z-index:2147482000; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; }
+  #hpPodModal .hp-pm-box { position:relative; width:100%; max-width:720px; background:#0d0505; border:1px solid #5a2222; border-radius:10px; padding:14px; box-sizing:border-box; }
+  #hpPodModal .hp-pm-close { position:absolute; z-index:2; transition:none; transform:none; margin:0; padding:0; top:4px; right:8px; width:40px; height:40px; background:none; border:0; color:#ff8888; font-size:28px; cursor:pointer; line-height:1; }
+  #hpPodModal .hp-pm-title { color:#ff8888; font-family:'Cinzel', serif; font-size:13px; margin:0 30px 10px 0; }
+  #hpPodModal .hp-pm-frame { position:relative; width:100%; padding-top:56.25%; background:#000; border-radius:6px; overflow:hidden; }
+  #hpPodModal .hp-pm-frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  #hpPodModal .hp-pm-yt { display:inline-block; margin-top:10px; color:#d69888; font-size:12px; }
+</style>
+<div class="hp-pod-box" id="homePodcastsBox" style="display:none;">
+  <div class="hp-pod-head">
+    <span class="hp-pod-title">⛧ PODCASTS ⛧</span>
+    <a class="hp-pod-all" href="radio.html#podcasts">ALL PODCASTS →</a>
+  </div>
+  <div class="hp-pod-track" id="homePodcastsTrack"></div>
+</div>
+<div id="hpPodModal" role="dialog" aria-modal="true" aria-label="Watch podcast" onclick="if(event.target===this)hpPodCloseVideo()">
+  <div class="hp-pm-box">
+    <button type="button" class="hp-pm-close" onclick="hpPodCloseVideo()" aria-label="Close video">&times;</button>
+    <h3 class="hp-pm-title" id="hpPodModalTitle"></h3>
+    <div class="hp-pm-frame" id="hpPodModalFrame"></div>
+    <a class="hp-pm-yt" id="hpPodModalYt" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
+  </div>
+</div>
+<script>
+(function(){
+  var audio=null, curBtn=null, episodes={}, startedAt=0;
+  function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
+  function fmt(s){s=Math.max(0,Math.floor(s||0));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0");}
+  // Stop the Catacomb Radio through its own button, so its state stays correct
+  function radioPlaying(){var p=document.getElementById("floatingPlayBtn");return !!(p&&p.textContent.indexOf("❚")>=0);}
+  function pauseRadio(){var p=document.getElementById("floatingPlayBtn");if(radioPlaying())p.click();}
+  function setBtn(b,on){if(b)b.innerHTML=on?"❚❚ PAUSE":"🎧 LISTEN";}
+
+  function card(ep){
+    var vidOk=ep.mediaType==="youtube"&&/^[A-Za-z0-9_-]{11}$/.test(ep.youtubeId||"");
+    var aud=ep.mediaType==="mp3"||ep.hasAudio===true;
+    if(!vidOk&&!aud)return "";
+    var id=Number(ep.id)||0; episodes[id]=ep;
+    var vid=vidOk?esc(ep.youtubeId):"";
+    var host=esc(ep.showTitle||ep.hostName||"Ossvarium Radio");
+    var art=vidOk?'<img src="https://i.ytimg.com/vi/'+vid+'/mqdefault.jpg" alt="" loading="lazy" decoding="async">':'<span class="hp-pod-noart">🎧</span>';
+    var thumb='<button type="button" class="hp-pod-thumb" data-ep="'+id+'" data-act="'+(vidOk?"watch":"listen")+'" aria-label="Play '+esc(ep.title)+'">'+art+'<span class="hp-pod-play" aria-hidden="true">▶</span></button>';
+    var b=[];
+    if(vidOk)b.push('<button type="button" data-ep="'+id+'" data-act="watch">▶ WATCH</button>');
+    if(aud)b.push('<button type="button" class="hp-pod-listen" data-ep="'+id+'" data-act="listen">🎧 LISTEN</button>');
+    var badge=vidOk&&aud?"VIDEO + AUDIO":(vidOk?"VIDEO":"AUDIO");
+    return '<div class="hp-pod-card">'+thumb+'<span class="hp-pod-badge">'+badge+'</span>'+
+      '<div class="hp-pod-name">'+esc(ep.title)+'</div><div class="hp-pod-host">'+host+'</div>'+
+      '<div class="hp-pod-btns">'+b.join("")+'</div>'+
+      (aud?'<div class="hp-pod-prog" id="hpPodProg'+id+'" hidden><div class="hp-pod-rail" data-ep="'+id+'"><div class="hp-pod-fill"></div></div><div class="hp-pod-time">0:00</div></div>':"")+
+      '</div>';
+  }
+
+  // The video window lives on <body>, so the page layout cannot shift or clip it
+  (function(){var m=document.getElementById("hpPodModal");if(m&&m.parentNode!==document.body)document.body.appendChild(m);})();
+  window.hpPodCloseVideo=function(){var m=document.getElementById("hpPodModal");document.getElementById("hpPodModalFrame").innerHTML="";m.style.display="none";};
+  function watch(ep){
+    pauseRadio(); if(audio&&!audio.paused)audio.pause();
+    document.getElementById("hpPodModalTitle").textContent=ep.title||"";
+    var f=document.getElementById("hpPodModalFrame"); f.innerHTML="";
+    var i=document.createElement("iframe");
+    i.src="https://www.youtube-nocookie.com/embed/"+ep.youtubeId+"?rel=0&autoplay=1&playsinline=1";
+    i.title=ep.title||"Video"; i.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"; i.allowFullscreen=true;
+    f.appendChild(i);
+    document.getElementById("hpPodModalYt").href="https://www.youtube.com/watch?v="+ep.youtubeId;
+    document.getElementById("hpPodModal").style.display="flex";
+  }
+
+  function mediaSession(ep){
+    if(!("mediaSession" in navigator))return;
+    var art=ep.youtubeId?"https://i.ytimg.com/vi/"+ep.youtubeId+"/hqdefault.jpg":new URL("images/ui/ossvarium-crest.png",location.origin).href;
+    try{
+      navigator.mediaSession.metadata=new MediaMetadata({title:ep.title||"Podcast episode",artist:(ep.hostName||"")+(ep.showTitle?" // "+ep.showTitle:"")||"Ossvarium Radio",album:"Ossvarium Radio // Podcasts",artwork:[{src:art,sizes:"480x360",type:"image/jpeg"}]});
+      navigator.mediaSession.setActionHandler("play",function(){if(audio)audio.play().catch(function(){});});
+      navigator.mediaSession.setActionHandler("pause",function(){if(audio)audio.pause();});
+      navigator.mediaSession.setActionHandler("seekbackward",function(d){if(audio)audio.currentTime=Math.max(0,audio.currentTime-((d&&d.seekOffset)||15));});
+      navigator.mediaSession.setActionHandler("seekforward",function(d){if(audio&&audio.duration)audio.currentTime=Math.min(audio.duration-1,audio.currentTime+((d&&d.seekOffset)||30));});
+      try{navigator.mediaSession.setActionHandler("seekto",function(d){if(audio&&d&&typeof d.seekTime==="number")audio.currentTime=d.seekTime;});}catch(e){}
+      navigator.mediaSession.setActionHandler("nexttrack",null);
+      navigator.mediaSession.setActionHandler("previoustrack",null);
+    }catch(e){}
+  }
+
+  async function listen(id,btn){
+    var ep=episodes[id]; if(!ep)return;
+    btn=btn||document.querySelector('.hp-pod-listen[data-ep="'+id+'"]');
+    if(audio&&curBtn===btn){ if(audio.paused){pauseRadio();audio.play().catch(function(){});} else audio.pause(); return; }
+    if(audio){audio.pause();setBtn(curBtn,false);}
+    if(btn){btn.disabled=true;btn.innerHTML="SUMMONING...";}
+    try{
+      var r=await fetch("/api/approved-relics?action=radio-episode-audio&id="+id);
+      var d=await r.json();
+      if(!r.ok||!d.audioUrl)throw new Error(d.error||"Episode unavailable");
+      if(!audio){
+        audio=new Audio(); audio.preload="metadata";
+        audio.addEventListener("play",function(){startedAt=Date.now();pauseRadio();setBtn(curBtn,true);mediaSession(episodes[audio.dataset.ep]||{});if("mediaSession" in navigator)navigator.mediaSession.playbackState="playing";});
+        audio.addEventListener("pause",function(){setBtn(curBtn,false);if("mediaSession" in navigator)navigator.mediaSession.playbackState="paused";});
+        audio.addEventListener("ended",function(){setBtn(curBtn,false);});
+        audio.addEventListener("timeupdate",function(){
+          var ui=document.getElementById("hpPodProg"+audio.dataset.ep); if(!ui)return;
+          var dur=audio.duration||0,c=audio.currentTime||0;
+          if(dur>0)ui.querySelector(".hp-pod-fill").style.width=(c/dur*100)+"%";
+          ui.querySelector(".hp-pod-time").textContent=fmt(c)+" / "+fmt(dur);
+        });
+      }
+      document.querySelectorAll(".hp-pod-prog").forEach(function(el){el.hidden=true;});
+      curBtn=btn; audio.dataset.ep=String(id); audio.src=d.audioUrl;
+      var ui=document.getElementById("hpPodProg"+id); if(ui)ui.hidden=false;
+      pauseRadio();
+      await audio.play();
+    }catch(err){
+      console.warn("Podcast playback error:",err);
+      setBtn(btn,false);
+      alert("This episode could not be played right now. Please try again.");
+    }finally{
+      if(btn){btn.disabled=false; if(audio&&curBtn===btn&&!audio.paused)setBtn(btn,true);}
+    }
+  }
+
+  document.addEventListener("click",function(e){
+    var rail=e.target.closest&&e.target.closest(".hp-pod-rail");
+    if(rail){ if(audio&&audio.dataset.ep===rail.dataset.ep&&audio.duration){var rc=rail.getBoundingClientRect();audio.currentTime=Math.max(0,Math.min(1,(e.clientX-rc.left)/rc.width))*audio.duration;} return; }
+    var b=e.target.closest&&e.target.closest("#homePodcastsTrack [data-act]"); if(!b)return;
+    var id=Number(b.dataset.ep), ep=episodes[id]; if(!ep)return;
+    if(b.dataset.act==="watch")watch(ep); else listen(id,b.classList.contains("hp-pod-listen")?b:null);
+  });
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.getElementById("hpPodModal").style.display==="flex")hpPodCloseVideo();});
+
+  // If the visitor turns the Catacomb Radio back on, the podcast steps aside
+  function watchRadio(){
+    var p=document.getElementById("floatingPlayBtn");
+    if(!p){setTimeout(watchRadio,1000);return;}
+    new MutationObserver(function(){if(!radioPlaying()||!audio||audio.paused)return;
+      // A radio track that was still loading when LISTEN was tapped must not take over the episode
+      if(Date.now()-startedAt<5000)pauseRadio(); else audio.pause();}).observe(p,{childList:true,characterData:true,subtree:true});
+  }
+
+  async function load(){
+    try{
+      var r=await fetch("/api/approved-relics?action=radio-episodes");
+      var d=await r.json();
+      if(!r.ok||!d.success||!Array.isArray(d.episodes))return;
+      var html=d.episodes.slice(0,12).map(card).join("");
+      if(!html)return;
+      document.getElementById("homePodcastsTrack").innerHTML=html+'<a class="hp-pod-all-card" href="radio.html#podcasts">ALL PODCASTS →</a>';
+      document.getElementById("homePodcastsBox").style.display="";
+    }catch(e){console.warn("Podcasts unavailable:",e);}
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){load();watchRadio();}); else {load();watchRadio();}
+})();
+</script>
+
 <!-- ERA VAULT (DIG THROUGH THE ERAS) -->
 <style>
   .ev-box { margin: 0 0 24px; }
