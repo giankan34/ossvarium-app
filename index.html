@@ -104,6 +104,17 @@
 @keyframes gBreath{0%,100%{box-shadow:0 0 14px rgba(255,90,20,.25)}50%{box-shadow:0 0 30px rgba(255,100,20,.6)}}
 @keyframes gTitle{0%,100%{text-shadow:0 0 16px rgba(255,110,20,.55),0 0 34px rgba(255,60,0,.3),0 2px 4px #000}50%{text-shadow:0 0 22px rgba(255,140,30,.75),0 0 44px rgba(255,70,0,.4),0 2px 4px #000}}
 @keyframes gIn{from{opacity:0}to{opacity:1}}
+#ossGate .g-kotp{position:absolute;inset:0;z-index:7;background:#000;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s;overflow:hidden}
+#ossGate.kotp .g-kotp{opacity:1;visibility:visible}
+#ossGate .g-kotp video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#ossGate .g-kotp-badge{position:absolute;left:50%;bottom:calc(9% + env(safe-area-inset-bottom));width:min(58vw,270px);text-align:center;opacity:0;transform:translateX(-50%) scale(2.3);pointer-events:none}
+#ossGate .g-kotp-badge img{display:block;width:100%;height:auto;filter:drop-shadow(0 0 14px rgba(0,0,0,.85)) drop-shadow(0 0 22px rgba(255,40,0,.45))}
+#ossGate .g-kotp-tag{margin-top:6px;font-family:'Cinzel',serif;font-weight:700;font-size:clamp(11px,3.1vw,15px);letter-spacing:2px;white-space:nowrap;color:#ffe2c4;text-shadow:0 0 10px rgba(255,80,0,.9),0 2px 4px #000}
+#ossGate.kotp-hit .g-kotp-badge{animation:kotpSlam .6s cubic-bezier(.2,1.5,.4,1) forwards}
+#ossGate.kotp-hit .g-kotp video{animation:kotpShake .45s ease-out}
+#ossGate .g-kotp-skip{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;z-index:2;background:rgba(0,0,0,.55);color:#e8d8d0;border:1px solid rgba(255,90,40,.5);border-radius:3px;padding:8px 14px;font-family:'Cinzel',serif;font-size:12px;letter-spacing:2px;cursor:pointer}
+@keyframes kotpSlam{0%{opacity:0;transform:translateX(-50%) scale(2.3)}55%{opacity:1;transform:translateX(-50%) scale(.93)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes kotpShake{0%,100%{transform:none}20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-4px,3px)}80%{transform:translate(3px,-2px)}}
 @media (prefers-reduced-motion:reduce){#ossGate *{animation:none!important;transition:none!important}}
 </style>
 <div id="ossGate" role="dialog" aria-modal="true" aria-label="Enter Ossvarium">
@@ -122,6 +133,11 @@
       <div class="g-hint">🔊 Catacomb Radio starts on entry</div>
       <button class="g-silent" type="button">enter in silence</button>
     </div>
+  </div>
+  <div class="g-kotp" aria-hidden="true">
+    <video playsinline webkit-playsinline preload="auto" src="images/gate/kotp-roar.mp4"></video>
+    <div class="g-kotp-badge"><img src="images/gate/kotp-logo.webp" alt="King of the Pit"><div class="g-kotp-tag">OFFICIAL PODCAST PARTNER</div></div>
+    <button class="g-kotp-skip" type="button">SKIP ›</button>
   </div>
 </div>
 <script>
@@ -179,18 +195,36 @@ function frame(now){if(!alive)return;var dt=Math.min((now-last)/16.67,3);last=no
  if(!still)requestAnimationFrame(frame);}
 if(still){for(var n=0;n<40;n++)frame(performance.now()+n*16);}else requestAnimationFrame(frame);
 var creak=new Audio('images/gate/door-gate.mp3');creak.preload='auto';creak.volume=.9;
+// King of the Pit intro: plays when the doors are open, the logo lands as the arms open (3.6s), then the site
+var kv=g.querySelector('.g-kotp video'),useVid=!!kv&&!still,vidOn=false,vidDone=false,radioGo=null,HIT=3.55;
+function finish(){if(vidDone)return;vidDone=true;alive=false;g.classList.add('gone');root.style.overflow=ov;
+ try{kv&&kv.pause();}catch(e){}if(radioGo)radioGo();setTimeout(function(){g.remove();},800);}
+function playVid(sound){var t0=Date.now();
+ (function wait(){if(kv.readyState>=3){start();return;}if(Date.now()-t0>1500){useVid=false;finish();return;}setTimeout(wait,100);})();
+ function start(){vidOn=true;alive=false;try{creak.volume=.35;}catch(e){}
+  kv.muted=!sound;try{kv.currentTime=0;}catch(e){}
+  var pr=kv.play();if(pr)pr.catch(function(){kv.muted=true;var p2=kv.play();if(p2)p2.catch(finish);});
+  g.classList.add('kotp');var hit=false;
+  (function tick(){if(vidDone)return;if(!hit&&kv.currentTime>=HIT){hit=true;g.classList.add('kotp-hit');}requestAnimationFrame(tick);})();
+  kv.addEventListener('ended',function(){setTimeout(finish,700);},{once:true});
+  setTimeout(finish,((kv.duration||5)+3)*1000);}}
+if(kv){kv.addEventListener('error',function(){useVid=false;});g.querySelector('.g-kotp-skip').addEventListener('click',finish);}
 function enter(sound){if(g.classList.contains('opening'))return;
+ // unlock the video on this tap so it may play later, with sound if the visitor chose sound
+ if(useVid){kv.muted=true;try{var up=kv.play();if(up)up.then(function(){if(!vidOn){kv.pause();try{kv.currentTime=0;}catch(e){}}}).catch(function(){});}catch(e){}}
  try{sessionStorage.setItem('ossvarium_gate_seen','1');}catch(e){}
  if(sound){var R=window.OssvariumRadio,p=document.getElementById('floatingPlayBtn');
    if(R&&R.primeForGate&&!(p&&p.textContent.indexOf('❚')>=0)){
      // unlock the player on this tap; the music starts once the thud of the door has faded (~3.3s)
-     R.primeForGate();var done=false,go=function(){if(done)return;done=true;R.startAfterGate(1500);};
+     R.primeForGate();var done=false,start=function(){if(done)return;done=true;R.startAfterGate(1500);};radioGo=start;var go=function(){if(!useVid||vidDone)start();};
      creak.addEventListener('timeupdate',function(){if(creak.currentTime>=3.3)go();});
      creak.addEventListener('ended',go,{once:true});setTimeout(go,4500);
      try{creak.currentTime=0;creak.play().catch(function(){setTimeout(go,2600);});}catch(e){setTimeout(go,2600);}
    }else{try{creak.currentTime=0;creak.play().catch(function(){});}catch(e){}
      if(p&&p.textContent.indexOf('❚')<0)p.click();}}
- opening=true;g.classList.add('opening');setTimeout(function(){g.classList.add('gone');root.style.overflow=ov;},2500);setTimeout(function(){alive=false;g.remove();},3300);}
+ opening=true;g.classList.add('opening');
+ if(useVid){setTimeout(function(){playVid(sound);},2300);return;}
+ setTimeout(function(){g.classList.add('gone');root.style.overflow=ov;},2500);setTimeout(function(){alive=false;g.remove();},3300);}
 requestAnimationFrame(function(){g.classList.add('approach')});
 g.querySelector('.g-enter').addEventListener('click',function(){enter(true)});
 g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});})();
