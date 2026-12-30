@@ -149,6 +149,7 @@ if (
     currentPlayButton === button
 ) {
     if (currentAudio.paused) {
+        if (window.OssvariumRadio && window.OssvariumRadio.pause) window.OssvariumRadio.pause();
         await currentAudio.play();
         button.textContent = "⏸ PAUSE";
     } else {
@@ -172,6 +173,7 @@ currentAudio =
 
 currentPlayButton = button;
 
+if (window.OssvariumRadio && window.OssvariumRadio.pause) window.OssvariumRadio.pause();
 await currentAudio.play();
 
 button.textContent = "⏸ PAUSE";

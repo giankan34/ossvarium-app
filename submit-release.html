@@ -1,21 +1,160 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<meta charset="UTF-8">
+    <title>Submit a Relic | OSSVARIUM</title>
+    <link rel="canonical" href="https://ossvarium.com/submit-release.html">
+    <link rel="stylesheet" href="style.css">
 
-<meta
-name="viewport"
-content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=UnifrakturMaguntia&display=swap"
+          rel="stylesheet">
+        <style>
+        .submission-success-card {
+            background: radial-gradient(circle at top, rgba(45, 15, 15, 0.95), rgba(16, 8, 8, 0.98));
+            border: 1px solid #8f3226;
+            border-radius: 8px;
+            padding: 35px 24px;
+            margin: 25px 0;
+            text-align: center;
+            box-shadow: 0 0 35px rgba(220, 40, 40, 0.25), inset 0 0 30px rgba(0, 0, 0, 0.8);
+            animation: fadeInSuccess 0.4s ease-out;
+        }
 
-<title>OSSVARIUM</title>
-<link rel="canonical" href="https://ossvarium.com/about.html">
-<link
-rel="stylesheet"
-href="style.css">
+        @keyframes fadeInSuccess {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
 
-<!-- Vercel Web Analytics -->
+        .success-icon {
+            font-size: 44px;
+            color: #e63939;
+            margin-bottom: 12px;
+            text-shadow: 0 0 18px rgba(230, 57, 57, 0.6);
+        }
+
+        .success-title {
+            font-family: 'Cinzel', serif;
+            font-size: 24px;
+            color: #f5c4a4;
+            letter-spacing: 2px;
+            margin-bottom: 16px;
+        }
+
+        .success-badge {
+            display: inline-block;
+            padding: 7px 18px;
+            background: rgba(140, 30, 25, 0.35);
+            border: 1px solid #b3392b;
+            border-radius: 20px;
+            color: #ff9f87;
+            font-family: 'Cinzel', serif;
+            font-size: 12px;
+            letter-spacing: 1.5px;
+            font-weight: 700;
+            margin-bottom: 22px;
+            box-shadow: 0 0 12px rgba(179, 57, 43, 0.3);
+        }
+
+        .success-message {
+            font-size: 14px;
+            line-height: 1.7;
+            color: #d1c1bd;
+            max-width: 580px;
+            margin: 0 auto 24px;
+        }
+
+        .relic-summary-box {
+            background: rgba(10, 5, 5, 0.85);
+            border: 1px solid #4a1f1b;
+            border-radius: 6px;
+            padding: 16px 20px;
+            max-width: 520px;
+            margin: 0 auto 24px;
+            text-align: left;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(80, 30, 25, 0.4);
+            font-size: 13px;
+        }
+
+        .summary-row:last-child {
+            border-bottom: none;
+        }
+
+        .summary-label {
+            color: #a8948e;
+            font-family: 'Cinzel', serif;
+        }
+
+        .summary-val {
+            color: #f0ddd8;
+            font-weight: 600;
+            text-align: right;
+            word-break: break-all;
+        }
+
+        .relic-id-code {
+            color: #e69138;
+            font-family: monospace;
+            font-size: 13px;
+        }
+
+        .success-instructions {
+            max-width: 540px;
+            margin: 0 auto 28px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #b5a29d;
+            background: rgba(30, 15, 15, 0.4);
+            padding: 14px 18px;
+            border-left: 3px solid #b3392b;
+            border-radius: 4px;
+            text-align: left;
+        }
+
+        .success-instructions strong {
+            color: #f2cfb8;
+            font-family: 'Cinzel', serif;
+            letter-spacing: 1px;
+        }
+
+        .success-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .success-action-btn {
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .success-action-btn.secondary-btn {
+            background: rgba(35, 20, 20, 0.9);
+            border-color: #66332d;
+            color: #c9b3ad;
+            cursor: pointer;
+        }
+
+        .success-action-btn.secondary-btn:hover {
+            background: rgba(55, 25, 25, 0.95);
+            border-color: #9e463a;
+            color: #f5d4cc;
+        }
+    </style>
+
+    <!-- Vercel Web Analytics -->
 <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 
@@ -46,70 +185,991 @@ href="style.css">
 
 <body>
 
-<div class="container">
+    <main class="submission-page">
 
-<div class="submission-box">
+        <section class="submission-box">
 
-<h1 class="about-logo">🏛 OSSVARIUM 🏛</h1>
+            <h1>☠ SUBMIT A RELIC ☠</h1>
 
-<div class="submission-text">
+            <p class="submission-text">
+                Artists and underground bands may submit their releases
+                for inclusion in the OSSVARIUM archives.
+            </p>
 
-The underground is buried beneath
-trends, algorithms and disposable
-content.
-
-<br><br>
-
-OSSVARIUM exists to preserve
-underground music, forgotten releases,
-extreme metal, grindcore and sonic
-art from around the world.
-
-<br><br>
-
-Every release deserves a tomb.
-
-<br><br>
-
-Every artist deserves remembrance.
-
-<br><br>
-
-No hype.
-
-<br>
-
-No trends.
-
-<br>
-
-No mainstream.
-
-<br><br>
-
-Only music.
-
-<br><br>
-
-☠ SUPPORT THE UNDERGROUND ☠
-
-</div>
-
-<br><br>
-
-<a
-class="submit-btn"
-href="index.html">
-
-⚔ RETURN TO THE CATACOMBS ⚔
-
+            <a
+  href="submit-merch.html"
+  class="submit-btn"
+  style="display:block; text-align:center; margin:20px 0 30px;"
+>
+  ☠ SUBMIT MERCH INSTEAD
 </a>
 
+            <form id="relicSubmissionForm">
+
+                <label for="artistName">Artist / Band Name</label>
+                <input type="text" id="artistName" required>
+
+                <label for="releaseTitle">Release Title</label>
+                <input type="text" id="releaseTitle" required>
+
+                <label for="country">Country</label>
+                <input type="text" id="country" required>
+
+                <label for="genre">Genre</label>
+                <input type="text" id="genre" required>
+
+                <label for="releaseYear">Release Year</label>
+                <input type="number" id="releaseYear" min="1900" max="2100">
+
+                <label for="description">Release Description</label>
+<textarea
+    id="description"
+    rows="4"
+    placeholder="Short description of the release...">
+</textarea>
+
+<label for="bio">Artist / Band Bio</label>
+<textarea
+    id="bio"
+    rows="5"
+    placeholder="Short artist biography...">
+</textarea>
+
+<label for="bandLineup" style="margin-top:14px;">Band Members / Ritual Lineup (Optional)</label>
+<textarea
+    id="bandLineup"
+    rows="4"
+    placeholder="One member per line, e.g.:&#10;Víctor Miranda - Bass, Vocals&#10;Cristián Contreras - Drums&#10;Lleras Jorquera - Guitars"></textarea>
+<div style="font-size:0.8rem; color:#888; margin-top:-6px; margin-bottom:14px;">
+    Format: Name - Role / Instrument (one per line)
 </div>
 
+
+<label for="artistImage">Artist Image</label>
+<input
+    type="file"
+    id="artistImage"
+    accept="image/jpeg,image/png,image/webp">
+
+<label for="banner">Artist Banner</label>
+<input
+    type="file"
+    id="banner"
+    accept="image/jpeg,image/png,image/webp">
+
+                <label for="coverArtwork">Cover Artwork</label>
+<input
+    type="file"
+    id="coverArtwork"
+    accept="image/jpeg,image/png,image/webp">
+
+                <label for="bandcamp">Bandcamp Release</label>
+<input
+    type="url"
+    id="bandcamp"
+    placeholder="https://artist.bandcamp.com/album/...">
+
+<label for="spotify">Spotify</label>
+<input
+    type="url"
+    id="spotify"
+    placeholder="https://open.spotify.com/...">
+
+<label for="youtube">YouTube</label>
+<input
+    type="url"
+    id="youtube"
+    placeholder="https://youtube.com/...">
+
+<label for="instagram">Instagram</label>
+<input
+    type="url"
+    id="instagram"
+    placeholder="https://instagram.com/...">
+
+<label for="facebook">Facebook</label>
+<input
+    type="url"
+    id="facebook"
+    placeholder="https://facebook.com/...">
+
+<label for="website">Official Website</label>
+<input
+    type="url"
+    id="website"
+    placeholder="https://...">
+
+<label for="merch">Merch Store</label>
+<input
+    type="url"
+    id="merch"
+    placeholder="https://...">
+
+    
+<label for="liveShows">Live Shows / Tour Dates</label>
+<input
+  type="url"
+  id="liveShows"
+  placeholder="https://...">
+
+  <div style="margin-top:20px; padding:15px; border:1px solid #444; background:rgba(0,0,0,0.3); border-radius:4px;">
+    <h3 style="margin-top:0; color:#c5a059; font-size:1rem; letter-spacing:1px;">
+        ⚔ RITUAL VAULT PHOTOS (CAROUSEL & GALLERY)
+    </h3>
+    <p style="font-size:0.8rem; color:#aaa; margin:0 0 10px; line-height:1.4;">
+        Optional. Photos of your band, live shows, or rituals to feature in your artist page carousel. Upload photo files, paste direct image URLs, or both!
+    </p>
+
+    <label for="vaultFiles" style="margin-top:8px;">Upload Photo Files (Multiple)</label>
+    <input
+        type="file"
+        id="vaultFiles"
+        multiple
+        accept="image/jpeg,image/png,image/webp">
+    <div id="vaultFilesStatus" style="font-size:0.8rem; color:#888; margin-top:4px;"></div>
+
+    <label for="vaultUrls" style="margin-top:12px;">Or Paste Image URLs (One Per Line)</label>
+    <textarea
+        id="vaultUrls"
+        rows="3"
+        placeholder="https://example.com/live1.jpg&#10;https://example.com/promo2.jpg"></textarea>
 </div>
+
+
+  <label for="publicEmail">Public Contact Email (optional)</label>
+<input
+  type="email"
+  id="publicEmail"
+  placeholder="contact@band.com">
+
+                
+                <label for="contactEmail">Contact Email</label>
+                <input type="email" id="contactEmail" required>
+
+                <div class="pi-creator-connect">
+
+    <h3>π CONNECT WITH PI</h3>
+
+    <p class="submission-text">
+        Optional. Connect your Pi account to link this relic
+        to your OSSVARIUM creator identity.
+    </p>
+
+    <button
+        type="button"
+        id="connectPiCreator"
+        class="submit-btn">
+
+        π CONNECT PI ACCOUNT
+
+    </button>
+
+    <div
+        id="piCreatorStatus"
+        class="submission-text">
+
+        NOT CONNECTED — OPTIONAL
+
+    </div>
+
+</div>
+
+<div class="pi-rate-banner" id="piRateBanner" style="margin: 15px 0 20px; padding: 12px 14px; border: 1px solid #5e2a24; background: rgba(20, 10, 10, 0.7); display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+    <span>⚡ <strong>LIVE PI RATE:</strong> <span id="piRateText" style="color: #f1c40f;">Loading exchange rate...</span></span>
+    <span style="font-size: 11px; opacity: 0.7; letter-spacing: 1px;">Auto EUR ⇄ Pi</span>
+</div>
+
+
+                <label>Tracklist</label>
+
+<div id="trackBuilder">
+
+    <div class="track-submit-row">
+
+        <input
+            type="text"
+            class="track-title"
+            placeholder="Track title">
+
+        <input
+    type="file"
+    class="track-audio-file"
+    accept="audio/mpeg,.mp3">
+
+<input
+    type="hidden"
+    class="track-audio">
+
+        <div class="track-price-converter" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+    <div>
+        <label style="font-size: 11px; letter-spacing: 1px; color: #a58a7f; display: block; margin-bottom: 4px;">PRICE (€ EUR)</label>
+        <input type="number" class="track-price-eur" min="0" step="0.1" placeholder="e.g. 1.50 €">
+    </div>
+    <div>
+        <label style="font-size: 11px; letter-spacing: 1px; color: #a58a7f; display: block; margin-bottom: 4px;">SUPPORT (Pi)</label>
+        <input type="number" class="track-price" min="0" step="0.01" placeholder="Suggested Support (Pi)">
+    </div>
+</div>
+
+
+<label class="track-sale-option">
+
+    <input
+        type="checkbox"
+        class="track-allow-download"
+    >
+        <span>MAKE TRACK DOWNLOADABLE</span>
+
+</label>
+
+       
+    </div>
+
+</div>
+
+<button
+    type="button"
+    id="addTrackButton"
+    class="submit-btn">
+
+    + ADD TRACK
+
+</button>
+
+<label for="supportPi">Suggested Artist Support</label>
+<div class="release-price-converter" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+    <div>
+        <label style="font-size: 11px; letter-spacing: 1px; color: #a58a7f; display: block; margin-bottom: 4px;">PRICE (€ EUR)</label>
+        <input type="number" id="supportEur" min="0" step="0.5" placeholder="e.g. 5.00 €">
+    </div>
+    <div>
+        <label style="font-size: 11px; letter-spacing: 1px; color: #a58a7f; display: block; margin-bottom: 4px;">SUPPORT (Pi)</label>
+        <input type="number" id="supportPi" min="0" step="0.01" placeholder="Suggested Support (Pi)">
+    </div>
+</div>
+
+
+<div class="submission-text">
+  Suggest an amount in Pi for listeners who wish to support you.
+  Listeners may choose a different amount.
+  Streaming is always free. Downloads require a purchase with Pi
+  and are available only if the artist enables downloads.
+  If downloads are disabled, the track is streaming-only.
+</div>
+
+
+                <div class="submission-permission">
+                    <input type="checkbox" id="permission" required>
+                    <label for="permission">
+                        I confirm that I own or have permission to submit this material.
+                    </label>
+                </div>
+
+                                <div id="submissionProgressStatus" style="display:none; margin: 15px 0; color: #efb58c; font-family: 'Cinzel', serif; font-size: 13px; text-align: center;">
+                    ⏳ <span id="progressStepText">Consecrating relic and encrypting archives...</span>
+                </div>
+
+
+                <button type="submit" class="submit-btn">
+                    ☠ SUBMIT RELIC FOR REVIEW ☠
+                </button>
+
+            </form>
+
+                        <!-- SUBMISSION SUCCESS CONFIRMATION CARD -->
+            <div id="submissionSuccessCard" class="submission-success-card" style="display: none;">
+                <div class="success-icon">☠</div>
+                <h2 class="success-title">RELIC CONSECRATED &amp; SUBMITTED</h2>
+                
+                <div class="success-badge">
+                    ⚡ STATUS: CURRENTLY IN CRYPT VAULT REVIEW
+                </div>
+
+                <p class="success-message">
+                    Your release has been successfully transmitted and safely deposited into the OSSVARIUM Crypt Archives. All audio tracks, artwork, and metadata are encrypted and pending curator inspection.
+                </p>
+
+                <div class="relic-summary-box">
+                    <div class="summary-row">
+                        <span class="summary-label">Artist / Band:</span>
+                        <span class="summary-val" id="succArtist">—</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">Release Title:</span>
+                        <span class="summary-val" id="succRelease">—</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">Archive Relic ID:</span>
+                        <span class="summary-val relic-id-code" id="succRelicId">—</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">Tracks Deposited:</span>
+                        <span class="summary-val" id="succTracks">—</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">Vault Photos:</span>
+                        <span class="summary-val" id="succPhotos">—</span>
+                    </div>
+                </div>
+
+                                    <div class="summary-row">
+                        <span class="summary-label">Ritual Lineup:</span>
+                        <span class="summary-val" id="succLineup">—</span>
+                    </div>
+
+
+                <div class="success-instructions">
+                    <p><strong>What happens next?</strong></p>
+                    <p>
+                        Once verified by the crypt curators, your relic will be unleashed to the public archives and made purchasable via Pi Network. You can track, manage, or edit your relics anytime from your creator sanctuary.
+                    </p>
+                </div>
+
+                <div class="success-actions">
+                    <a href="my-relics.html" class="submit-btn success-action-btn">
+                        ☠ VIEW MY RELICS DASHBOARD
+                    </a>
+                    <button type="button" id="submitAnotherBtn" class="submit-btn success-action-btn secondary-btn">
+                        + SUBMIT ANOTHER RELIC
+                    </button>
+                    <a href="index.html" class="submit-btn success-action-btn tertiary-btn">
+                        ← RETURN TO OSSVARIUM
+                    </a>
+                </div>
+            </div>
+
+
+            <a href="index.html" class="back-link">
+                ← RETURN TO OSSVARIUM
+            </a>
+
+        </section>
+
+    </main>
+
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+
+    <script>
+
+        Pi.init({
+           version: "2.0"
+        });
+
+        let creatorPiAuth = null;
+
+const connectPiCreatorButton =
+    document.getElementById("connectPiCreator");
+
+const piCreatorStatus =
+    document.getElementById("piCreatorStatus");
+
+connectPiCreatorButton.addEventListener(
+    "click",
+    async function () {
+
+        try {
+
+            connectPiCreatorButton.disabled = true;
+            connectPiCreatorButton.textContent =
+                "π CONNECTING...";
+
+            creatorPiAuth = await Pi.authenticate(
+                ["username"],
+                function (payment) {
+                    
+                }
+            );
+
+            piCreatorStatus.textContent =
+                "π CONNECTED AS @" +
+                creatorPiAuth.user.username;
+
+            connectPiCreatorButton.textContent =
+                "π PI ACCOUNT CONNECTED";
+
+        } catch (error) {
+
+            console.error(
+                "OSSVARIUM Pi creator authentication error:",
+                error
+            );
+
+            creatorPiAuth = null;
+
+            piCreatorStatus.textContent =
+                "PI CONNECTION FAILED — SUBMISSION IS STILL AVAILABLE";
+
+            connectPiCreatorButton.disabled = false;
+            connectPiCreatorButton.textContent =
+                "π CONNECT PI ACCOUNT";
+        }
+
+    }
+);
+
+let currentPiRateEur = null;
+
+async function initPiRate() {
+    const rateText = document.getElementById("piRateText");
+    try {
+        const res = await fetch("/api/pi-rate");
+        if (!res.ok) throw new Error("Rate request failed");
+        const data = await res.json();
+        if (data && data.piEur) {
+            currentPiRateEur = Number(data.piEur);
+            if (rateText) {
+                rateText.innerHTML = `1 Pi ≈ <strong>${currentPiRateEur.toFixed(4)} €</strong> <span style="opacity:0.7;">(Kraken / CoinGecko)</span>`;
+            }
+        } else {
+            throw new Error("Invalid rate");
+        }
+    } catch (err) {
+        console.warn("Pi rate unavailable:", err);
+        if (rateText) {
+            rateText.textContent = "Rate unavailable — enter Pi directly";
+        }
+    }
+}
+
+function bindTrackPriceConversion(row) {
+    const eurInput = row.querySelector(".track-price-eur");
+    const piInput = row.querySelector(".track-price");
+    if (!eurInput || !piInput) return;
+
+    eurInput.addEventListener("input", function() {
+        if (!currentPiRateEur || currentPiRateEur <= 0) return;
+        const eurVal = parseFloat(eurInput.value);
+        if (!isNaN(eurVal) && eurVal > 0) {
+            piInput.value = (eurVal / currentPiRateEur).toFixed(2);
+        } else if (eurInput.value === "") {
+            piInput.value = "";
+        }
+    });
+
+    piInput.addEventListener("input", function() {
+        if (!currentPiRateEur || currentPiRateEur <= 0) return;
+        const piVal = parseFloat(piInput.value);
+        if (!isNaN(piVal) && piVal > 0) {
+            eurInput.value = (piVal * currentPiRateEur).toFixed(2);
+        } else if (piInput.value === "") {
+            eurInput.value = "";
+        }
+    });
+}
+
+function initPriceConverters() {
+    initPiRate();
+    document.querySelectorAll(".track-submit-row").forEach(bindTrackPriceConversion);
+
+    const supportEurInput = document.getElementById("supportEur");
+    const supportPiInput = document.getElementById("supportPi");
+    if (supportEurInput && supportPiInput) {
+        supportEurInput.addEventListener("input", function() {
+            if (!currentPiRateEur || currentPiRateEur <= 0) return;
+            const eurVal = parseFloat(supportEurInput.value);
+            if (!isNaN(eurVal) && eurVal > 0) {
+                supportPiInput.value = (eurVal / currentPiRateEur).toFixed(2);
+            } else if (supportEurInput.value === "") {
+                supportPiInput.value = "";
+            }
+        });
+
+        supportPiInput.addEventListener("input", function() {
+            if (!currentPiRateEur || currentPiRateEur <= 0) return;
+            const piVal = parseFloat(supportPiInput.value);
+            if (!isNaN(piVal) && piVal > 0) {
+                supportEurInput.value = (piVal * currentPiRateEur).toFixed(2);
+            } else if (supportPiInput.value === "") {
+                supportEurInput.value = "";
+            }
+        });
+    }
+}
+
+initPriceConverters();
+
+ 
+ document.getElementById("addTrackButton").addEventListener("click", function(){
+    const builder = document.getElementById("trackBuilder");
+    const row = document.createElement("div");
+    row.className = "track-submit-row";
+
+    row.innerHTML = `
+        <input type="text" class="track-title" placeholder="Track title">
+        <input type="file" class="track-audio-file" accept="audio/mpeg,.mp3">
+        <input type="hidden" class="track-audio">
+
+        <div style="display: flex; gap: 10px; margin: 8px 0;">
+            <input type="number" class="track-price-eur" min="0" step="0.01" placeholder="EUR (€)" style="flex: 1;">
+            <input type="number" class="track-price" min="0" step="0.01" placeholder="Suggested Support (Pi)" style="flex: 1;">
+        </div>
+
+        <label class="track-sale-option">
+            <input type="checkbox" class="track-allow-download">
+            <span>MAKE TRACK DOWNLOADABLE</span>
+        </label>
+
+        <button type="button" class="submit-btn remove-track">
+            REMOVE TRACK
+        </button>
+    `;
+
+    builder.appendChild(row);
+    bindTrackPriceConversion(row);
+});
+
+
+
+document.addEventListener(
+    "click",
+    function(event){
+
+        if(
+            event.target.classList
+            .contains("remove-track")
+        ){
+
+            event.target
+            .closest(".track-submit-row")
+            .remove();
+
+        }
+
+    }
+);
+
+async function uploadPrivateAudio(file) {
+
+    if (!file) {
+        return "";
+    }
+
+    if (
+        file.type !== "audio/mpeg" &&
+        !file.name.toLowerCase().endsWith(".mp3")
+    ) {
+        throw new Error(
+            "Only MP3 files are allowed."
+        );
+    }
+
+    // Ask OSSVARIUM for temporary upload URL
+    const urlResponse =
+        await fetch(
+            "/api/audio-upload-url",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify({
+                    fileName: file.name,
+                    contentType: "audio/mpeg"
+                })
+            }
+        );
+
+    const urlResult =
+        await urlResponse.json();
+
+    if (!urlResponse.ok) {
+        throw new Error(
+            urlResult.error ||
+            "Could not prepare private audio upload."
+        );
+    }
+
+    // Upload MP3 directly to private storage
+    const uploadResponse =
+        await fetch(
+            urlResult.uploadUrl,
+            {
+                method: "PUT",
+
+                headers: {
+                    "Content-Type":
+                        "audio/mpeg"
+                },
+
+                body: file
+            }
+        );
+
+    if (!uploadResponse.ok) {
+        throw new Error(
+            "Private MP3 upload failed."
+        );
+    }
+
+    return urlResult.objectKey;
+}
+
+async function compressImage(file, maxDimension = 1200, quality = 0.85) {
+    if (!file || !file.type.startsWith("image/")) return file;
+    return new Promise((resolve) => {
+        const img = new Image();
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            img.onload = () => {
+                let width = img.width;
+                let height = img.height;
+                if (width <= maxDimension && height <= maxDimension) {
+                    return resolve(file);
+                }
+                if (width > height) {
+                    height = Math.round((height * maxDimension) / width);
+                    width = maxDimension;
+                } else {
+                    width = Math.round((width * maxDimension) / height);
+                    height = maxDimension;
+                }
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, width, height);
+                canvas.toBlob((blob) => {
+                    if (!blob) return resolve(file);
+                    const optimizedFile = new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), {
+                        type: "image/jpeg"
+                    });
+                    resolve(optimizedFile);
+                }, "image/jpeg", quality);
+            };
+            img.onerror = () => resolve(file);
+            img.src = e.target.result;
+        };
+        reader.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+    });
+}
+
+
+async function uploadImage(file) {
+    if (!file) {
+        return "";
+    }
+
+    file = await compressImage(file);
+
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+        throw new Error(
+            "Only JPEG, PNG and WEBP images are allowed."
+        );
+    }
+
+    const urlResponse = await fetch(
+        "/api/audio-upload-url",
+        {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                fileName: file.name,
+                contentType: file.type
+            })
+        }
+    );
+
+    const urlResult =
+        await urlResponse.json();
+
+    if (!urlResponse.ok) {
+        throw new Error(
+            urlResult.error ||
+            "Could not prepare image upload."
+        );
+    }
+
+    const uploadResponse = await fetch(
+        urlResult.uploadUrl,
+        {
+            method: "PUT",
+
+            headers: {
+                "Content-Type": file.type
+            },
+
+            body: file
+        }
+    );
+
+    if (!uploadResponse.ok) {
+        throw new Error(
+            "Image upload failed."
+        );
+    }
+
+    return urlResult.objectKey;
+}
+
+document.getElementById("relicSubmissionForm")
+.addEventListener("submit", async function(event){
+
+    event.preventDefault();
+
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalBtnText = submitBtn ? submitBtn.innerHTML : "☠ SUBMIT RELIC FOR REVIEW ☠";
+    const progressStatus = document.getElementById("submissionProgressStatus");
+    const progressText = document.getElementById("progressStepText");
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = "0.6";
+        submitBtn.style.cursor = "not-allowed";
+        submitBtn.innerHTML = "⏳ CONSECRATING RELIC &amp; UPLOADING...";
+    }
+    if (progressStatus) progressStatus.style.display = "block";
+
+    try {
+        if (progressText) progressText.innerText = "Encrypting audio tracks & preparing vault transfer...";
+
+        const trackRows = [...document.querySelectorAll(".track-submit-row")];
+        const tracks = [];
+
+        for (const row of trackRows) {
+            const title = row.querySelector(".track-title").value.trim();
+            if (!title) continue;
+
+            const audioFile = row.querySelector(".track-audio-file")?.files?.[0];
+            const audioInput = row.querySelector(".track-audio");
+            let audio = audioInput.value.trim();
+
+            const supportPi = Number(row.querySelector(".track-price").value || 0);
+            const allowDownload = row.querySelector(".track-allow-download").checked;
+
+            if (audioFile) {
+                if (progressText) progressText.innerText = `Uploading audio for "${title}"...`;
+                audio = await uploadPrivateAudio(audioFile);
+                audioInput.value = audio;
+            }
+
+            tracks.push({
+                title: title,
+                audio: audio,
+                supportPi: supportPi,
+                allowDownload: allowDownload
+            });
+        }
+
+        if (progressText) progressText.innerText = "Processing artwork & visual artifacts...";
+
+        const artistImageFile = document.getElementById("artistImage").files[0];
+        const bannerFile = document.getElementById("banner").files[0];
+        const coverArtworkFile = document.getElementById("coverArtwork").files[0];
+
+        const artistImageObjectKey = await uploadImage(artistImageFile);
+        const bannerObjectKey = await uploadImage(bannerFile);
+        const coverArtworkObjectKey = await uploadImage(coverArtworkFile);
+
+        if (progressText) progressText.innerText = "Uploading Ritual Vault gallery photos...";
+
+        const vaultFiles = document.getElementById("vaultFiles")?.files || [];
+        const uploadedVaultPhotos = [];
+        for (let i = 0; i < vaultFiles.length; i++) {
+            const key = await uploadImage(vaultFiles[i]);
+            if (key) uploadedVaultPhotos.push(key);
+        }
+        const vaultUrlsText = document.getElementById("vaultUrls")?.value || "";
+        const externalVaultUrls = vaultUrlsText
+            .split(/[\r\n]+/)
+            .map(u => u.trim())
+            .filter(Boolean);
+        const allVaultPhotos = [...uploadedVaultPhotos, ...externalVaultUrls];
+
+                const lineupText = document.getElementById("bandLineup")?.value || "";
+        const submittedLineup = lineupText
+            .split(/[\r\n]+/)
+            .map(line => line.trim())
+            .filter(Boolean)
+            .map(line => {
+                const parts = line.split(/[-–—:]/);
+                return {
+                    name: parts[0]?.trim() || "",
+                    role: parts.slice(1).join("-")?.trim() || ""
+                };
+            })
+            .filter(m => m.name);
+
+
+        if (progressText) progressText.innerText = "Depositing relic into Crypt Archives...";
+
+        const submission = {
+            id: Date.now(),
+            creatorPiUid: creatorPiAuth?.user?.uid || null,
+            creatorPiUsername: creatorPiAuth?.user?.username || null,
+            tracks: tracks,
+            artist: document.getElementById("artistName").value.trim(),
+            release: document.getElementById("releaseTitle").value.trim(),
+            country: document.getElementById("country").value.trim(),
+            genre: document.getElementById("genre").value.trim(),
+            year: document.getElementById("releaseYear").value,
+            description: document.getElementById("description").value.trim(),
+            bio: document.getElementById("bio").value.trim(),
+            artistImage: artistImageObjectKey,
+            banner: bannerObjectKey,
+            cover: coverArtworkObjectKey,
+            bandcamp: document.getElementById("bandcamp").value.trim(),
+            spotify: document.getElementById("spotify").value.trim(),
+            youtube: document.getElementById("youtube").value.trim(),
+            instagram: document.getElementById("instagram").value.trim(),
+            facebook: document.getElementById("facebook").value.trim(),
+            website: document.getElementById("website").value.trim(),
+            merch: document.getElementById("merch").value.trim(),
+            liveShows: document.getElementById("liveShows").value.trim(),
+            photos: allVaultPhotos,
+            lineup: submittedLineup,
+            publicEmail: document.getElementById("publicEmail").value.trim(),
+            contactEmail: document.getElementById("contactEmail").value.trim(),
+            supportPi: Number(document.getElementById("supportPi").value || 0),
+            submittedAt: new Date().toISOString(),
+            status: "pending"
+        };
+
+        const response = await fetch("/api/submit-relic", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...(creatorPiAuth?.accessToken
+                    ? { "Authorization": `Bearer ${creatorPiAuth.accessToken}` }
+                    : {})
+            },
+            body: JSON.stringify(submission)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Submission failed");
+        }
+
+        // Ενημέρωση των στοιχείων στην κάρτα επιβεβαίωσης
+        const relicId = result.relic?.relic_id || result.relic?.id || "PENDING-REVIEW";
+        const artistEl = document.getElementById("succArtist");
+        const releaseEl = document.getElementById("succRelease");
+        const relicIdEl = document.getElementById("succRelicId");
+        const tracksEl = document.getElementById("succTracks");
+        const photosEl = document.getElementById("succPhotos");
+
+        if (artistEl) artistEl.innerText = submission.artist || "—";
+        if (releaseEl) releaseEl.innerText = submission.release || "—";
+        if (relicIdEl) relicIdEl.innerText = relicId;
+        if (tracksEl) tracksEl.innerText = `${tracks.length} track(s) safely vaulted`;
+        if (photosEl) photosEl.innerText = `${allVaultPhotos.length} photo(s) attached`;
+
+                const lineupEl = document.getElementById("succLineup");
+        if (lineupEl) lineupEl.innerText = submittedLineup.length > 0 ? `${submittedLineup.length} member(s) listed` : "Not provided";
+
+
+        // Απόκρυψη της φόρμας και των εισαγωγικών κειμένων
+        this.style.display = "none";
+        const h1Title = document.querySelector(".submission-box h1");
+        if (h1Title) h1Title.style.display = "none";
+        const introText = document.querySelector(".submission-box .submission-text");
+        if (introText) introText.style.display = "none";
+        const merchLink = document.querySelector('a[href="submit-merch.html"]');
+        if (merchLink) merchLink.style.display = "none";
+
+        // Εμφάνιση της κάρτας και ομαλό scroll σε αυτήν
+        const successCard = document.getElementById("submissionSuccessCard");
+        if (successCard) {
+            successCard.style.display = "block";
+            successCard.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        // Λειτουργία για το κουμπί "+ SUBMIT ANOTHER RELIC"
+        const submitAnotherBtn = document.getElementById("submitAnotherBtn");
+        if (submitAnotherBtn) {
+            submitAnotherBtn.onclick = function() {
+                window.location.reload();
+            };
+        }
+
+    } catch (error) {
+        console.error("OSSVARIUM submission error:", error);
+
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = "1";
+            submitBtn.style.cursor = "pointer";
+            submitBtn.innerHTML = originalBtnText;
+        }
+        if (progressStatus) progressStatus.style.display = "none";
+
+        alert("Submission failed.\n\n" + error.message);
+    }
+});
+
+
+async function uploadMerchImage(file) {
+    if (!file) {
+        throw new Error("No image selected");
+    }
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+        throw new Error("Only JPEG, PNG and WEBP images are allowed");
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        throw new Error("Image must be 10 MB or smaller");
+    }
+
+    const response = await fetch("/api/audio-upload-url", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            fileName: file.name,
+            contentType: file.type,
+            uploadPurpose: "merch",
+            fileSize: file.size
+        })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "Could not prepare merch upload");
+    }
+
+    const uploadResponse = await fetch(result.uploadUrl, {
+        method: "PUT",
+        headers: {
+            "Content-Type": file.type,
+            "Content-Length": String(file.size)
+        },
+        body: file
+    });
+
+    if (!uploadResponse.ok) {
+        throw new Error("Merch image upload failed");
+    }
+
+    return result.objectKey;
+}
+
+</script>
 
 <script src="catacomb-player.js?v=4"></script>
 </body>
-
 </html>
