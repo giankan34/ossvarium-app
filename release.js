@@ -1,3 +1,7 @@
+function pauseCatacombRadio() {
+    try { if (window.OssvariumRadio && window.OssvariumRadio.pause) window.OssvariumRadio.pause(); } catch (e) {}
+}
+
 Pi.init({
     version: "2.0"
 });
@@ -792,6 +796,7 @@ function initializePlayer() {
                     if (currentAudio.paused) {
 
                         try {
+                            pauseCatacombRadio();
                             await currentAudio.play();
                             button.textContent = "❚❚";
                         } catch (error) {
@@ -1118,6 +1123,7 @@ function initializePlayer() {
 
                 try {
 
+                    pauseCatacombRadio();
                     await audio.play();
 
                     button.textContent = "❚❚";
