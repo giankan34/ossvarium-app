@@ -828,7 +828,20 @@
         }
     }
 
-    window.OssvariumRadio = { primeForGate, startAfterGate };
+    // Called by pages with their own player (e.g. My Purchases): stop the radio and keep it stopped on the next page
+    function pause() {
+        userWantsPlaying = false;
+        if (priming) endPriming();
+        stopFade();
+        if (globalAudio && !globalAudio.paused) {
+            try { globalAudio.pause(); } catch (e) {}
+        }
+        isPlaying = false;
+        updatePlayBtnUI(false);
+        saveState({ isPlaying: false });
+    }
+
+    window.OssvariumRadio = { primeForGate, startAfterGate, pause };
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", init);
