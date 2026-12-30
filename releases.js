@@ -155,8 +155,14 @@ releases.forEach((release)=>{
 `;
         const latestReleases =
 [...releases]
-.slice(-3)
-.reverse();
+.map((release, order) => ({ release, order }))
+.sort((a, b) => {
+    const timeA = Date.parse(a.release.approvedAt) || 0;
+    const timeB = Date.parse(b.release.approvedAt) || 0;
+    return (timeB - timeA) || (b.order - a.order);
+})
+.slice(0, 3)
+.map(entry => entry.release);
 
 releaseContainer.innerHTML += `
 

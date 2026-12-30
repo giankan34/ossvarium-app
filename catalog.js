@@ -84,7 +84,8 @@ async function loadOssvariumCatalog(forceRefresh = false) {
                 publicEmail: item.publicEmail ?? "",
                 tracks: item.tracks ?? [],
                 similar: item.similar_artists ?? [],
-                status: item.status
+                status: item.status,
+                approvedAt: item.approved_at ?? ""
             }));
 
         } catch (error) {
