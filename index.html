@@ -259,6 +259,10 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
 .oss-quick a:hover{border-color:#c44040;color:#fff}
 .oss-quick-t{grid-column:1/-1;text-align:center;font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;color:#a87878;margin-bottom:2px}
 .oss-jump{scroll-margin-top:14px}
+.oss-quick a[hidden]{display:none}
+.oss-quick a.oss-quick-era{border-color:#7a5a38;color:#e6b980}
+.oss-quick a.oss-quick-era:hover{border-color:#d9a060;color:#fff}
+.oss-quick.oss-quick-odd a:last-child{grid-column:1/-1}
 .oss-nav .br{border-color:#ff4a3a;color:#fff;background:linear-gradient(180deg,rgba(120,14,10,.95),rgba(50,6,6,.95));box-shadow:0 0 12px rgba(255,50,30,.45)}
 .oss-nav .br:hover{border-color:#ff7a5a}
 .oss-nav .br b{font-family:system-ui,sans-serif;font-weight:700;font-size:10px;letter-spacing:.5px;margin-left:6px;padding:2px 7px;border-radius:9px;background:rgba(0,0,0,.45);color:#ffb3a0}
@@ -305,7 +309,7 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
 <div class="oss-quick">
 <div class="oss-quick-t">⛧ EXPLORE THE OSSVARIUM ⛧</div>
 <a href="#artistVaultBox">👤 ARTIST VAULT</a><a href="#genreVaultBox">☠ GENRE VAULT</a>
-<a href="#countryVaultBox">🌍 COUNTRY VAULT</a><a href="#discoverBox">🔮 DISCOVER</a>
+<a href="#countryVaultBox">🌍 COUNTRY VAULT</a><a href="#eraVaultBox" class="oss-quick-era" id="ossQuickEra" hidden>⏳ DIG THROUGH THE ERAS</a><a href="#discoverBox">🔮 DISCOVER</a>
 <a href="#codexBox">📜 CATACOMB CODEX</a><a href="#forArtistsBox">☠ FOR ARTISTS</a>
 <a href="#submitRelicBox">☠ SUBMIT A RELIC</a><a href="#aboutBox">🏛 ABOUT</a>
 </div>
@@ -567,13 +571,34 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
   .ev-card.empty .ev-mosaic { background:repeating-linear-gradient(45deg, #160b08 0 10px, #1c0f0b 10px 20px); }
   @media (prefers-reduced-motion: reduce) { .ev-glass, .ev-hint, .ev-card::before { animation:none; } }
 </style>
-<section class="ev-box" id="eraVaultBox" style="display:none;">
+<section class="ev-box oss-jump" id="eraVaultBox" style="display:none;">
   <div class="ev-head">
     <span class="ev-title"><i class="ev-glass">⏳</i> DIG THROUGH THE ERAS</span>
     <span class="ev-hint">SWIPE →</span>
   </div>
   <div class="ev-track" id="eraVaultTrack"></div>
 </section>
+<script>
+// EXPLORE → DIG THROUGH THE ERAS: shown only once the Era Vault has relics, smooth scroll to the decade cards.
+(function(){
+  var box = document.getElementById("eraVaultBox");
+  var link = document.getElementById("ossQuickEra");
+  if(!box || !link) return;
+  function sync(){
+    var shown = box.style.display !== "none" && box.querySelector(".ev-card a, a.ev-card");
+    link.hidden = !shown;
+    link.parentNode.classList.toggle("oss-quick-odd", !!shown);
+  }
+  sync();
+  new MutationObserver(sync).observe(box, { attributes:true, attributeFilter:["style"], childList:true, subtree:true });
+  link.addEventListener("click", function(event){
+    event.preventDefault();
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    if(history.replaceState) history.replaceState(null, "", "#eraVaultBox");
+  });
+})();
+</script>
 
 
 <div class="cover-wrapper">
