@@ -49,6 +49,7 @@ document.addEventListener("click", function (e) {
   if (!facade) return;
   const id = facade.dataset.videoId || "";
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
+  try { if (window.OssvariumRadio && window.OssvariumRadio.pause) window.OssvariumRadio.pause(); } catch (err) {}
   const iframe = document.createElement("iframe");
   iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0&autoplay=1&playsinline=1";
   iframe.title = facade.dataset.videoTitle || "Ritual Transmission";
