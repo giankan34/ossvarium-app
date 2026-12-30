@@ -24,11 +24,19 @@ async function loadCountry(){
    const releases =
     await loadOssvariumCatalog();
 
+    const countryKey =
+    ossvariumCountryKey(country);
+
     const matches =
     releases.filter(
         release =>
-        release.country === country
+        ossvariumCountryKey(release.country) === countryKey
     );
+
+    if(matches.length){
+        countryTitle.innerHTML =
+        `🌍 ${matches[0].country} VAULT 🌍`;
+    }
 
     const stats =
     document.getElementById(

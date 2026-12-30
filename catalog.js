@@ -1,5 +1,33 @@
 let ossvariumCatalogCachePromise = null;
 
+// Same country written with different capitals ("Chile" / "chile") is one country.
+// Display form: the first spelling that starts with a capital, else first letter capitalised.
+function ossvariumCountryKey(country) {
+    return String(country || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function normalizeOssvariumCountries(releases) {
+    const names = {};
+
+    releases.forEach(item => {
+        const clean = String(item.country || "").trim().replace(/\s+/g, " ");
+        const key = clean.toLowerCase();
+        if (!key) return;
+        const startsUpper = clean.charAt(0) !== clean.charAt(0).toLowerCase();
+        if (!names[key] || (startsUpper && !names[key].upper)) {
+            names[key] = { name: clean, upper: startsUpper };
+        }
+    });
+
+    return releases.map(item => {
+        const key = ossvariumCountryKey(item.country);
+        if (!key) return item;
+        let name = names[key].name;
+        if (!names[key].upper) name = name.charAt(0).toUpperCase() + name.slice(1);
+        return name === item.country ? item : { ...item, country: name };
+    });
+}
+
 async function loadOssvariumCatalog(forceRefresh = false) {
     if (!forceRefresh && ossvariumCatalogCachePromise) {
         return ossvariumCatalogCachePromise;
@@ -63,10 +91,10 @@ async function loadOssvariumCatalog(forceRefresh = false) {
             console.error("OSSVARIUM approved catalog error:", error);
         }
 
-        return [
+        return normalizeOssvariumCountries([
             ...staticReleases,
             ...approvedReleases
-        ];
+        ]);
     })();
 
     return ossvariumCatalogCachePromise;
