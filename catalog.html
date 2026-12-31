@@ -157,6 +157,11 @@
       gap: 10px;
     }
 
+    a.button.artist-button {
+      color: #ffd6cc;
+      border-color: #c44040;
+    }
+
     a.button.merch-button {
       color: #e6b980;
       border-color: #a3753b;
@@ -344,6 +349,15 @@
       const actions = document.createElement("div");
       actions.className = "relic-actions";
       actions.append(link);
+
+      if (String(relic.artist || "").trim()) {
+        const artistLink = document.createElement("a");
+        artistLink.className = "button artist-button";
+        artistLink.textContent = "ARTIST PAGE";
+        artistLink.href = "/artist.html?artist=" +
+          encodeURIComponent(String(relic.artist).trim());
+        actions.append(artistLink);
+      }
 
       const artistKey = String(relic.artist || "").trim().toLowerCase();
       if (artistKey && merchArtists.has(artistKey)) {

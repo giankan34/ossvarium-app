@@ -253,6 +253,9 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
 .oss-nav a,.oss-nav button{flex:0 0 auto;font-family:'Cinzel',serif;font-weight:700;font-size:11.5px;letter-spacing:1.4px;color:#f0b8b8;text-decoration:none;padding:8px 11px;border:1px solid #6b2a2a;border-radius:16px;background:rgba(25,6,6,.85);white-space:nowrap;cursor:pointer;line-height:1.2}
 .oss-nav a:hover,.oss-nav button:hover{border-color:#c44040;color:#fff}
 .oss-nav .pi{border-color:#a3753b;color:#ffd08a;background:rgba(40,22,4,.9)}
+.oss-nav .cat{border-color:#a3753b;color:#ffd08a;background:rgba(40,22,4,.9)}
+.oss-nav .cat:hover{border-color:#e0a050;color:#fff}
+.oss-nav{flex-wrap:wrap;justify-content:center;overflow:visible;gap:7px}.oss-nav .br{flex:1 1 100%;text-align:center;font-size:13px;padding:11px}.oss-nav a:not(.br){flex:1 1 calc(50% - 7px);box-sizing:border-box;text-align:center;white-space:normal;padding:9px 6px;display:flex;align-items:center;justify-content:center}
 @media(min-width:560px){.oss-nav{justify-content:center;flex-wrap:wrap}}
 .oss-quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 22px}
 .oss-quick a{display:flex;align-items:center;justify-content:center;gap:6px;font-family:'Cinzel',serif;font-weight:700;font-size:11px;letter-spacing:1.1px;color:#e8b0a8;text-decoration:none;padding:12px 6px;border:1px solid #5a2222;border-radius:8px;background:rgba(20,8,8,.92);text-align:center}
@@ -283,7 +286,7 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
 .oss-top.show{opacity:1;pointer-events:auto;transform:none}
 </style>
 <nav class="oss-nav" aria-label="Quick links">
-<a href="catalog.html" class="br">⚔ BANDS &amp; RELICS<b id="brNavCount"></b></a><a href="radio.html#podcasts">🎙 PODCASTS</a><a href="merch.html">☠ MERCH</a><a href="ossvarium-codex.html">✦ CODEX</a><button type="button" class="pi" id="ossNavPi" onclick="ossNavSignIn()">π SIGN IN WITH PI</button>
+<a href="catalog.html" class="br">⚔ BANDS &amp; RELICS</a><a href="radio.html#podcasts">🎙 PODCASTS</a><a href="radio.html">📻 RADIO 24/7</a><a href="for-artists.html">☠ FOR ARTISTS</a><a href="ossvarium-codex.html" class="cat">✦ ENTER THE CATACOMB</a>
 </nav>
 
 <div class="submission-box" style="border-color: #8a2b2b; background: radial-gradient(circle at top, rgba(138, 43, 43, 0.22), transparent 60%), linear-gradient(180deg, rgba(25, 10, 10, 0.95), rgba(12, 5, 5, 0.98)); margin-bottom: 16px;">
@@ -308,8 +311,7 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
 
 <div class="oss-quick">
 <div class="oss-quick-t">⛧ EXPLORE THE OSSVARIUM ⛧</div>
-<a href="#artistVaultBox">👤 ARTIST VAULT</a><a href="#genreVaultBox">☠ GENRE VAULT</a>
-<a href="#countryVaultBox">🌍 COUNTRY VAULT</a><a href="#eraVaultBox" class="oss-quick-era" id="ossQuickEra" hidden>⏳ DIG THROUGH THE ERAS</a><a href="#discoverBox">🔮 DISCOVER</a>
+<a href="#eraVaultBox" class="oss-quick-era" id="ossQuickEra" hidden>⏳ DIG THROUGH THE ERAS</a><a href="#discoverBox">🔮 DISCOVER</a>
 <a href="#codexBox">📜 CATACOMB CODEX</a><a href="#forArtistsBox">☠ FOR ARTISTS</a>
 <a href="#submitRelicBox">☠ SUBMIT A RELIC</a><a href="#aboutBox">🏛 ABOUT</a>
 </div>
@@ -587,7 +589,7 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
   function sync(){
     var shown = box.style.display !== "none" && box.querySelector(".ev-card a, a.ev-card");
     link.hidden = !shown;
-    link.parentNode.classList.toggle("oss-quick-odd", !!shown);
+    link.parentNode.classList.toggle("oss-quick-odd", !shown);
   }
   sync();
   new MutationObserver(sync).observe(box, { attributes:true, attributeFilter:["style"], childList:true, subtree:true });
