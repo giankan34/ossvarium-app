@@ -1,5 +1,7 @@
 const { neon } = require("@neondatabase/serverless");
 const axios = require("axios");
+const crypto = require("crypto");
+const { Resend } = require("resend");
 
 const {
     S3Client,
@@ -24,6 +26,203 @@ module.exports = async function handler(req, res) {
         return res.status(405).json({
             error: "Method not allowed"
         });
+    }
+
+    // ==========================================
+    // ✉ CRYPT LETTER (newsletter, double opt-in)
+    // POST { action:"newsletter", op:"subscribe", email, role, source }
+    // GET  ?action=newsletter&op=confirm&token=T      -> confirms, HTML page
+    // GET  ?action=newsletter&op=unsubscribe&token=T  -> HTML page with button
+    // POST ?action=newsletter&op=unsubscribe&token=T  -> unsubscribes (also one-click)
+    // ==========================================
+    const isNewsletterAction =
+        req.query?.action === "newsletter" ||
+        req.body?.action === "newsletter";
+
+    if (isNewsletterAction) {
+        res.setHeader("Cache-Control", "no-store");
+
+        const page = (title, message, extra = "") => {
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.setHeader("X-Robots-Tag", "noindex");
+            return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${title} · OSSVARIUM</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#070404;color:#e5d5d5;font-family:Georgia,serif;padding:20px;box-sizing:border-box}
+.b{max-width:520px;width:100%;border:1px solid #5e2a24;border-radius:8px;background:rgba(18,8,8,.92);padding:34px 26px;text-align:center}
+h1{font-family:'Cinzel',Georgia,serif;color:#c62828;letter-spacing:2px;font-size:22px;margin:0 0 16px}
+p{line-height:1.6;margin:0 0 18px}a,button{display:inline-block;background:#200b0b;color:#efb58c;border:1px solid #792020;border-radius:6px;padding:11px 20px;font:600 13px Georgia,serif;letter-spacing:1px;text-decoration:none;cursor:pointer}
+button{background:#792020;color:#fff}</style></head><body><div class="b"><h1>${title}</h1><p>${message}</p>${extra}
+<a href="https://ossvarium.com/">← RETURN TO OSSVARIUM</a></div></body></html>`;
+        };
+
+        try {
+            const sql = neon(process.env.POSTGRES_URL);
+
+            await sql`
+                CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+                    id SERIAL PRIMARY KEY,
+                    email TEXT NOT NULL UNIQUE,
+                    role TEXT NOT NULL DEFAULT 'fan',
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    token TEXT NOT NULL UNIQUE,
+                    source TEXT,
+                    ip_hash TEXT,
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    confirm_sent_at TIMESTAMPTZ,
+                    confirmed_at TIMESTAMPTZ,
+                    unsubscribed_at TIMESTAMPTZ
+                );
+            `;
+
+            const op = String(req.query?.op || req.body?.op || "");
+            const token = String(req.query?.token || req.body?.token || "").replace(/[^a-f0-9]/gi, "").slice(0, 64);
+
+            // ----- CONFIRM -----
+            if (op === "confirm") {
+                const rows = token ? await sql`
+                    UPDATE newsletter_subscribers
+                    SET status = 'active',
+                        confirmed_at = COALESCE(confirmed_at, NOW()),
+                        unsubscribed_at = NULL
+                    WHERE token = ${token}
+                    RETURNING role;
+                ` : [];
+                if (!rows.length) {
+                    return res.status(404).send(page("LINK EXPIRED", "This confirmation link is not valid any more. You can join again from the OSSVARIUM home page."));
+                }
+                return res.status(200).send(page(
+                    "☠ WELCOME TO THE CRYPT LETTER ☠",
+                    "Your email is confirmed. You will hear from us when new relics, bands and features rise from the catacombs. Every letter has an unsubscribe link."
+                ));
+            }
+
+            // ----- UNSUBSCRIBE -----
+            if (op === "unsubscribe") {
+                if (!token) {
+                    return res.status(400).send(page("LINK NOT VALID", "This unsubscribe link is incomplete."));
+                }
+                if (req.method === "GET") {
+                    const found = await sql`SELECT status FROM newsletter_subscribers WHERE token = ${token} LIMIT 1;`;
+                    if (!found.length) {
+                        return res.status(404).send(page("LINK NOT VALID", "We could not find this subscription."));
+                    }
+                    if (found[0].status === "unsubscribed") {
+                        return res.status(200).send(page("ALREADY UNSUBSCRIBED", "You will not receive the Crypt Letter any more."));
+                    }
+                    return res.status(200).send(page(
+                        "LEAVE THE CRYPT LETTER?",
+                        "Press the button and we will stop sending you OSSVARIUM news.",
+                        `<form method="POST" action="/api/approved-relics?action=newsletter&op=unsubscribe&token=${token}" style="margin:0 0 18px"><button type="submit">UNSUBSCRIBE</button></form>`
+                    ));
+                }
+                await sql`
+                    UPDATE newsletter_subscribers
+                    SET status = 'unsubscribed', unsubscribed_at = NOW()
+                    WHERE token = ${token};
+                `;
+                return res.status(200).send(page("YOU ARE UNSUBSCRIBED", "You will not receive the Crypt Letter any more. You can join again any time from the OSSVARIUM home page."));
+            }
+
+            // ----- SUBSCRIBE -----
+            if (op === "subscribe" && req.method === "POST") {
+                const body = req.body || {};
+                // Honeypot: bots fill hidden fields. Pretend success.
+                if (String(body.website || "").trim()) {
+                    return res.status(200).json({ success: true });
+                }
+                const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
+                if (!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(email)) {
+                    return res.status(400).json({ error: "Please enter a valid email address" });
+                }
+                const role = body.role === "band" ? "band" : "fan";
+                const source = sanitizeText(String(body.source || ""), 40) || null;
+                const ip = String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim();
+                const ipHash = ip ? crypto.createHash("sha256").update("oss-nl:" + ip).digest("hex").slice(0, 32) : null;
+
+                if (ipHash) {
+                    const recent = await sql`
+                        SELECT COUNT(*)::int AS n FROM newsletter_subscribers
+                        WHERE ip_hash = ${ipHash} AND confirm_sent_at > NOW() - INTERVAL '1 hour';
+                    `;
+                    if ((recent[0]?.n || 0) >= 5) {
+                        return res.status(429).json({ error: "Too many sign-ups from this connection. Please try again later." });
+                    }
+                }
+
+                const existing = await sql`
+                    SELECT id, status, token, confirm_sent_at
+                    FROM newsletter_subscribers WHERE email = ${email} LIMIT 1;
+                `;
+                const row = existing[0];
+
+                if (row && row.status === "active") {
+                    if (role === "band") {
+                        await sql`UPDATE newsletter_subscribers SET role = 'band' WHERE id = ${row.id};`;
+                    }
+                    return res.status(200).json({ success: true, status: "pending" });
+                }
+
+                if (row && row.status === "pending" && row.confirm_sent_at &&
+                    Date.now() - new Date(row.confirm_sent_at).getTime() < 10 * 60 * 1000) {
+                    return res.status(200).json({ success: true, status: "pending" });
+                }
+
+                const newToken = crypto.randomBytes(24).toString("hex");
+                if (row) {
+                    await sql`
+                        UPDATE newsletter_subscribers
+                        SET status = 'pending', role = ${role}, token = ${newToken},
+                            source = COALESCE(${source}, source), ip_hash = ${ipHash},
+                            confirm_sent_at = NOW()
+                        WHERE id = ${row.id};
+                    `;
+                } else {
+                    await sql`
+                        INSERT INTO newsletter_subscribers (email, role, status, token, source, ip_hash, confirm_sent_at)
+                        VALUES (${email}, ${role}, 'pending', ${newToken}, ${source}, ${ipHash}, NOW())
+                        ON CONFLICT (email) DO NOTHING;
+                    `;
+                }
+
+                if (!process.env.RESEND_API_KEY) {
+                    return res.status(500).json({ error: "Email service is not configured" });
+                }
+                const confirmUrl = `https://ossvarium.com/api/approved-relics?action=newsletter&op=confirm&token=${newToken}`;
+                const resend = new Resend(process.env.RESEND_API_KEY);
+                const sent = await resend.emails.send({
+                    from: "OSSVARIUM <verification@ossvarium.com>",
+                    to: email,
+                    replyTo: "contact@ossvarium.com",
+                    subject: "Confirm your OSSVARIUM Crypt Letter subscription",
+                    text:
+                        `Hail,\n\nSomeone (hopefully you) asked to join the OSSVARIUM Crypt Letter as a ${role}.\n\n` +
+                        `Confirm here:\n${confirmUrl}\n\n` +
+                        `If this was not you, ignore this email and nothing will happen.\n\n- OSSVARIUM\nhttps://ossvarium.com`,
+                    html:
+                        `<div style="background:#070404;padding:30px 16px;font-family:Georgia,serif;color:#e5d5d5">` +
+                        `<div style="max-width:520px;margin:0 auto;border:1px solid #5e2a24;border-radius:8px;background:#120808;padding:28px 22px;text-align:center">` +
+                        `<h1 style="color:#c62828;font-size:20px;letter-spacing:2px;margin:0 0 14px">☠ THE CRYPT LETTER ☠</h1>` +
+                        `<p style="line-height:1.6">Someone (hopefully you) asked to join the OSSVARIUM Crypt Letter as a <strong>${role}</strong>.</p>` +
+                        `<p style="margin:24px 0"><a href="${confirmUrl}" style="background:#792020;color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:bold;letter-spacing:1px">CONFIRM MY EMAIL</a></p>` +
+                        `<p style="font-size:12px;color:#a58a7f;line-height:1.5">If this was not you, ignore this email and nothing will happen.</p>` +
+                        `</div></div>`
+                });
+                if (sent?.error) {
+                    console.error("Crypt Letter confirm email error:", sent.error);
+                    return res.status(502).json({ error: "We could not send the confirmation email. Please try again later." });
+                }
+                return res.status(200).json({ success: true, status: "pending" });
+            }
+
+            return res.status(400).json({ error: "Unknown newsletter operation" });
+        } catch (error) {
+            console.error("Crypt Letter error:", error);
+            if (req.method === "GET" || (req.query?.op === "unsubscribe")) {
+                return res.status(500).send(page("SOMETHING WENT WRONG", "Please try again in a minute."));
+            }
+            return res.status(500).json({ error: "Failed to process the newsletter request" });
+        }
     }
 
     // ==========================================

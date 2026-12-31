@@ -44,6 +44,9 @@
             <button type="button" class="submit-btn admin-tab-btn" id="tabBtnRadio" onclick="switchAdminTab('radio')" style="margin:0; padding:10px 18px; font-size:12px; letter-spacing:1px; background:#200b0b; color:#e5b9b9; border:1px solid #592020;">
                 📻 RADIO SHOWS <span id="radioPendingBadge" style="display:none; background:#c62828; color:#fff; border-radius:10px; padding:1px 7px; margin-left:4px; font-size:10px;"></span>
             </button>
+            <button type="button" class="submit-btn admin-tab-btn" id="tabBtnNewsletter" onclick="switchAdminTab('newsletter')" style="margin:0; padding:10px 18px; font-size:12px; letter-spacing:1px; background:#200b0b; color:#e5b9b9; border:1px solid #592020;">
+                ✉ NEWSLETTER
+            </button>
         </div>
 
         <!-- TAB 1: JUDGEMENT (RELICS & MERCH) -->
@@ -264,6 +267,42 @@
                 📼 ALL EPISODES
             </h2>
             <div id="radioAllEpisodes" style="overflow-x:auto;"><p style="text-align:center; color:#888; padding:20px;">Loading...</p></div>
+        </div>
+
+        <!-- TAB 6: NEWSLETTER (CRYPT LETTER) -->
+        <div id="tabNewsletter" class="admin-tab-pane" style="display:none;">
+            <h1>✉ THE CRYPT LETTER ✉</h1>
+            <p class="submission-text">
+                Only people who confirmed their email receive the letter. Every email has an unsubscribe link. Send a TEST to yourself first.
+            </p>
+
+            <div id="nlStats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin:20px 0;"></div>
+
+            <h2 style="font-family:'Cinzel',serif; color:#c62828; font-size:18px; letter-spacing:1px; margin:30px 0 12px; text-align:left;">✍ WRITE A LETTER</h2>
+            <div style="border:1px dashed #592020; border-radius:6px; padding:14px; text-align:left;">
+                <label for="nlAudience" style="display:block; font-size:11px; letter-spacing:1px; color:#a58a7f; margin-bottom:4px;">SEND TO</label>
+                <select id="nlAudience" onchange="updateNewsletterCount()" style="background:#090909; border:1px solid #592020; color:#fff; font-size:13px; padding:9px 10px; border-radius:6px; box-sizing:border-box; width:100%; margin-bottom:10px;">
+                    <option value="all">Everyone (fans + bands)</option>
+                    <option value="fan">Fans only</option>
+                    <option value="band">Bands only</option>
+                </select>
+                <label for="nlSubject" style="display:block; font-size:11px; letter-spacing:1px; color:#a58a7f; margin-bottom:4px;">SUBJECT</label>
+                <input id="nlSubject" type="text" maxlength="150" placeholder="New relics rise from the catacombs" style="background:#090909; border:1px solid #592020; color:#fff; font-size:13px; padding:9px 10px; border-radius:6px; box-sizing:border-box; width:100%; margin-bottom:10px;">
+                <label for="nlBody" style="display:block; font-size:11px; letter-spacing:1px; color:#a58a7f; margin-bottom:4px;">MESSAGE (empty line = new paragraph, links become clickable)</label>
+                <textarea id="nlBody" rows="12" placeholder="Hail,&#10;&#10;This month in OSSVARIUM..." style="background:#090909; border:1px solid #592020; color:#fff; font-size:13px; padding:9px 10px; border-radius:6px; box-sizing:border-box; width:100%; font-family:inherit; line-height:1.5; resize:vertical;"></textarea>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px;">
+                    <input id="nlTestEmail" type="email" placeholder="your@email.com (for test)" style="background:#090909; border:1px solid #592020; color:#fff; font-size:13px; padding:9px 10px; border-radius:6px; box-sizing:border-box; flex:1 1 200px;">
+                    <button type="button" class="submit-btn" id="nlTestBtn" onclick="sendNewsletter(true)" style="margin:0; padding:9px 16px; font-size:12px; background:#200b0b;">✉ SEND TEST</button>
+                    <button type="button" class="submit-btn" id="nlSendBtn" onclick="sendNewsletter(false)" style="margin:0; padding:9px 16px; font-size:12px; background:#792020;">☠ SEND TO <span id="nlSendCount">0</span></button>
+                </div>
+                <p id="nlStatus" style="margin:10px 0 0; font-size:13px; min-height:18px;"></p>
+            </div>
+
+            <h2 style="font-family:'Cinzel',serif; color:#c62828; font-size:18px; letter-spacing:1px; margin:40px 0 12px; text-align:left;">📜 SENT LETTERS</h2>
+            <div id="nlCampaigns" style="overflow-x:auto;"><p style="text-align:center; color:#888; padding:20px;">Loading...</p></div>
+
+            <h2 style="font-family:'Cinzel',serif; color:#c62828; font-size:18px; letter-spacing:1px; margin:40px 0 12px; text-align:left;">👥 SUBSCRIBERS</h2>
+            <div id="nlSubscribers" style="overflow-x:auto;"><p style="text-align:center; color:#888; padding:20px;">Loading...</p></div>
         </div>
 
         <a href="index.html" class="back-link" style="margin-top:50px;">

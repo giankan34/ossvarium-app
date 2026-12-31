@@ -107,7 +107,7 @@ module.exports = async function handler(req, res) {
                     await resend.emails.send({
                         from: "OSSVARIUM <verification@ossvarium.com>",
                         to: artistEmail,
-                        reply_to: "contact@ossvarium.com",
+                        replyTo: "contact@ossvarium.com",
                         subject: `OSSVARIUM: "${approved.release_title}" is now live (${approved.relic_id})`,
                         text:
                             `Hail ${approved.artist},\n\n` +
@@ -115,6 +115,7 @@ module.exports = async function handler(req, res) {
                             `Relic ID: ${approved.relic_id}\n` +
                             `Your release page:\nhttps://ossvarium.com/release.html?id=${approved.relic_id}\n\n` +
                             `Share it with your fans. Pioneers can now preview, buy and support your music with Pi.\n\n` +
+                            `☠ JOIN THE CRYPT LETTER\nGet OSSVARIUM news for bands: new features, Band of the Month and interviews. Join here (you will get one confirmation email):\nhttps://ossvarium.com/for-artists.html#cryptLetter\n\n` +
                             `Questions? Just reply to this email.\n\n` +
                             `- OSSVARIUM\nhttps://ossvarium.com`
                     });

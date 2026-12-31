@@ -346,6 +346,13 @@
                 <label for="contactEmail">Contact Email</label>
                 <input type="email" id="contactEmail" required>
 
+                <div class="submission-permission" style="margin-top:10px;">
+                    <input type="checkbox" id="joinCryptLetter">
+                    <label for="joinCryptLetter">
+                        ✉ Send me the OSSVARIUM Crypt Letter for bands (optional). You will get one email to confirm.
+                    </label>
+                </div>
+
                 <div class="pi-creator-connect">
 
     <h3>π CONNECT WITH PI</h3>
@@ -1055,6 +1062,24 @@ document.getElementById("relicSubmissionForm")
         if (!response.ok) {
             throw new Error(result.error || "Submission failed");
         }
+
+        // Optional Crypt Letter sign-up (never blocks the submission)
+        try {
+            const joinBox = document.getElementById("joinCryptLetter");
+            if (joinBox && joinBox.checked && submission.contactEmail) {
+                fetch("/api/approved-relics", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        action: "newsletter",
+                        op: "subscribe",
+                        email: submission.contactEmail,
+                        role: "band",
+                        source: "submit"
+                    })
+                }).catch(function () {});
+            }
+        } catch (_) {}
 
         // Ενημέρωση των στοιχείων στην κάρτα επιβεβαίωσης
         const relicId = result.relic?.relic_id || result.relic?.id || "PENDING-REVIEW";

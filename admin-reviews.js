@@ -762,7 +762,7 @@ async function reviewMerch(id, action) {
    ========================================================== */
 
 function switchAdminTab(tabName) {
-    const tabs = ["judgement", "sales", "users", "transfers", "radio"];
+    const tabs = ["judgement", "sales", "users", "transfers", "radio", "newsletter"];
     tabs.forEach(t => {
         const pane = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
         const btn = document.getElementById("tabBtn" + t.charAt(0).toUpperCase() + t.slice(1));
@@ -788,6 +788,10 @@ function switchAdminTab(tabName) {
 
     if (tabName === "transfers") {
         loadTransferCandidates();
+    }
+
+    if (tabName === "newsletter") {
+        loadNewsletterOverview();
     }
 
     if (tabName === "radio") {
@@ -1604,5 +1608,148 @@ async function previewRadioEpisode(button, episodeId) {
         await radioAdminAudio.play();
     } catch (err) {
         alert(err.message);
+    }
+}
+
+// ===== ✉ CRYPT LETTER (newsletter) =====
+let newsletterCounts = { fan: 0, band: 0 };
+
+function nlDate(v) {
+    if (!v) return "—";
+    const d = new Date(v);
+    return isNaN(d) ? "—" : d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function updateNewsletterCount() {
+    const aud = document.getElementById("nlAudience")?.value || "all";
+    const n = aud === "all" ? newsletterCounts.fan + newsletterCounts.band : (newsletterCounts[aud] || 0);
+    const el = document.getElementById("nlSendCount");
+    if (el) el.textContent = n;
+    return n;
+}
+
+async function loadNewsletterOverview() {
+    const statsBox = document.getElementById("nlStats");
+    const campBox = document.getElementById("nlCampaigns");
+    const subBox = document.getElementById("nlSubscribers");
+    try {
+        const response = await fetch("/api/admin-status?action=newsletter-overview", { credentials: "same-origin" });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || "Failed to load newsletter");
+
+        const c = { fan: { active: 0, pending: 0, unsubscribed: 0 }, band: { active: 0, pending: 0, unsubscribed: 0 } };
+        (data.counts || []).forEach(r => {
+            const role = r.role === "band" ? "band" : "fan";
+            if (c[role][r.status] !== undefined) c[role][r.status] += r.n;
+        });
+        newsletterCounts = { fan: c.fan.active, band: c.band.active };
+        updateNewsletterCount();
+
+        const card = (label, value, color) => `
+            <div style="border:1px solid #592020; border-radius:6px; padding:12px; background:#120808; text-align:center;">
+                <div style="font-size:10px; letter-spacing:1px; color:#a58a7f;">${label}</div>
+                <div style="font-family:'Cinzel',serif; font-size:22px; color:${color}; margin-top:6px;">${value}</div>
+            </div>`;
+        statsBox.innerHTML =
+            card("🤘 FANS (CONFIRMED)", c.fan.active, "#d4af37") +
+            card("☠ BANDS (CONFIRMED)", c.band.active, "#d4af37") +
+            card("⏳ WAITING CONFIRM", c.fan.pending + c.band.pending, "#efb58c") +
+            card("✖ UNSUBSCRIBED", c.fan.unsubscribed + c.band.unsubscribed, "#888");
+
+        const camps = data.campaigns || [];
+        campBox.innerHTML = !camps.length
+            ? '<p style="text-align:center; color:#888; padding:20px;">No letters sent yet.</p>'
+            : `<table style="width:100%; border-collapse:collapse; font-size:12px; color:#e5d5d5; text-align:left;">
+                <thead><tr style="color:#a58a7f;"><th style="padding:6px;">DATE</th><th style="padding:6px;">SUBJECT</th><th style="padding:6px;">TO</th><th style="padding:6px;">SENT</th><th style="padding:6px;">FAILED</th></tr></thead>
+                <tbody>${camps.map(k => `<tr style="border-top:1px solid #2a1212;">
+                    <td style="padding:6px; white-space:nowrap;">${escapeHtml(nlDate(k.created_at))}</td>
+                    <td style="padding:6px;">${escapeHtml(k.subject)}${k.error ? `<div style="color:#ef9a9a; font-size:11px;">${escapeHtml(k.error)}</div>` : ""}</td>
+                    <td style="padding:6px;">${escapeHtml(k.audience === "all" ? "Everyone" : k.audience === "band" ? "Bands" : "Fans")}</td>
+                    <td style="padding:6px; color:#8bc34a;">${Number(k.sent) || 0} / ${Number(k.recipients) || 0}</td>
+                    <td style="padding:6px; color:${Number(k.failed) ? "#ef9a9a" : "#888"};">${Number(k.failed) || 0}</td>
+                </tr>`).join("")}</tbody></table>`;
+
+        const subs = data.subscribers || [];
+        const statusColor = { active: "#8bc34a", pending: "#efb58c", unsubscribed: "#888" };
+        subBox.innerHTML = !subs.length
+            ? '<p style="text-align:center; color:#888; padding:20px;">No subscribers yet.</p>'
+            : `<table style="width:100%; border-collapse:collapse; font-size:12px; color:#e5d5d5; text-align:left;">
+                <thead><tr style="color:#a58a7f;"><th style="padding:6px;">EMAIL</th><th style="padding:6px;">TYPE</th><th style="padding:6px;">STATUS</th><th style="padding:6px;">FROM</th><th style="padding:6px;">JOINED</th><th style="padding:6px;"></th></tr></thead>
+                <tbody>${subs.map(u => `<tr style="border-top:1px solid #2a1212;">
+                    <td style="padding:6px; word-break:break-all;">${escapeHtml(u.email)}</td>
+                    <td style="padding:6px;">${u.role === "band" ? "☠ BAND" : "🤘 FAN"}</td>
+                    <td style="padding:6px; color:${statusColor[u.status] || "#ccc"};">${escapeHtml(String(u.status).toUpperCase())}</td>
+                    <td style="padding:6px;">${escapeHtml(u.source || "—")}</td>
+                    <td style="padding:6px; white-space:nowrap;">${escapeHtml(nlDate(u.created_at))}</td>
+                    <td style="padding:6px;"><button type="button" onclick="removeNewsletterSubscriber(${Number(u.id)})" style="background:#200b0b; border:1px solid #592020; color:#ef9a9a; font-size:10px; padding:4px 8px; border-radius:4px; cursor:pointer;">DELETE</button></td>
+                </tr>`).join("")}</tbody></table>`;
+    } catch (error) {
+        console.error(error);
+        if (statsBox) statsBox.innerHTML = "";
+        if (campBox) campBox.innerHTML = `<p style="text-align:center; color:#ef9a9a; padding:20px;">${escapeHtml(error.message)}</p>`;
+        if (subBox) subBox.innerHTML = "";
+    }
+}
+
+async function sendNewsletter(isTest) {
+    const status = document.getElementById("nlStatus");
+    const subject = document.getElementById("nlSubject").value.trim();
+    const body = document.getElementById("nlBody").value.trim();
+    const audience = document.getElementById("nlAudience").value;
+    const testEmail = document.getElementById("nlTestEmail").value.trim();
+    const setStatus = (t, ok) => { status.textContent = t; status.style.color = ok ? "#8bc34a" : "#ef9a9a"; };
+
+    if (!subject || !body) return setStatus("Write a subject and a message first.", false);
+    if (isTest && !testEmail) return setStatus("Enter your email for the test.", false);
+
+    if (!isTest) {
+        const n = updateNewsletterCount();
+        if (!n) return setStatus("No confirmed subscribers in this audience yet.", false);
+        const label = audience === "all" ? "everyone" : audience === "band" ? "bands" : "fans";
+        if (!confirm(`Send "${subject}" to ${n} ${label}? This cannot be undone.`)) return;
+    }
+
+    const btn = document.getElementById(isTest ? "nlTestBtn" : "nlSendBtn");
+    btn.disabled = true;
+    setStatus(isTest ? "Sending test..." : "Sending... keep this page open.", true);
+    try {
+        const response = await fetch("/api/admin-status?action=newsletter-send", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subject, body, audience, test: isTest, test_email: testEmail })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Send failed");
+        if (isTest) {
+            setStatus(`Test sent to ${testEmail}. Check your inbox.`, true);
+        } else if (data.failed) {
+            setStatus(`Sent ${data.sent}, failed ${data.failed}: ${data.error || ""}`, false);
+            loadNewsletterOverview();
+        } else {
+            setStatus(`☠ Sent to ${data.sent} subscribers.`, true);
+            loadNewsletterOverview();
+        }
+    } catch (error) {
+        setStatus(error.message, false);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function removeNewsletterSubscriber(id) {
+    if (!confirm("Delete this subscriber permanently?")) return;
+    try {
+        const response = await fetch("/api/admin-status?action=newsletter-remove", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Delete failed");
+        loadNewsletterOverview();
+    } catch (error) {
+        alert(error.message);
     }
 }

@@ -106,6 +106,216 @@ const action =
     req.query?.action ||
     requestUrl.searchParams.get("action");
 
+        // ===== CRYPT LETTER (newsletter, admin only) =====
+        if (
+            action === "newsletter-overview" ||
+            action === "newsletter-send" ||
+            action === "newsletter-remove"
+        ) {
+            if (!isAdmin) {
+                return res.status(403).json({ error: "Admin access required" });
+            }
+
+            const sql = neon(process.env.POSTGRES_URL);
+            await sql`
+                CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+                    id SERIAL PRIMARY KEY,
+                    email TEXT NOT NULL UNIQUE,
+                    role TEXT NOT NULL DEFAULT 'fan',
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    token TEXT NOT NULL UNIQUE,
+                    source TEXT,
+                    ip_hash TEXT,
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    confirm_sent_at TIMESTAMPTZ,
+                    confirmed_at TIMESTAMPTZ,
+                    unsubscribed_at TIMESTAMPTZ
+                );
+            `;
+            await sql`
+                CREATE TABLE IF NOT EXISTS newsletter_campaigns (
+                    id SERIAL PRIMARY KEY,
+                    subject TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    audience TEXT NOT NULL,
+                    recipients INT DEFAULT 0,
+                    sent INT DEFAULT 0,
+                    failed INT DEFAULT 0,
+                    error TEXT,
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                );
+            `;
+
+            let body = req.body;
+            if (typeof body === "string") {
+                try { body = JSON.parse(body); } catch (_) { body = {}; }
+            }
+            body = body || {};
+
+            if (req.method === "GET" && action === "newsletter-overview") {
+                const counts = await sql`
+                    SELECT role, status, COUNT(*)::int AS n
+                    FROM newsletter_subscribers
+                    GROUP BY role, status;
+                `;
+                const subscribers = await sql`
+                    SELECT id, email, role, status, source, created_at, confirmed_at, unsubscribed_at
+                    FROM newsletter_subscribers
+                    ORDER BY created_at DESC
+                    LIMIT 500;
+                `;
+                const campaigns = await sql`
+                    SELECT id, subject, audience, recipients, sent, failed, error, created_at
+                    FROM newsletter_campaigns
+                    ORDER BY created_at DESC
+                    LIMIT 50;
+                `;
+                return res.status(200).json({ success: true, counts, subscribers, campaigns });
+            }
+
+            if (req.method === "POST" && action === "newsletter-remove") {
+                const id = Number(body.id);
+                if (!Number.isSafeInteger(id) || id <= 0) {
+                    return res.status(400).json({ error: "Invalid subscriber" });
+                }
+                await sql`DELETE FROM newsletter_subscribers WHERE id = ${id};`;
+                return res.status(200).json({ success: true });
+            }
+
+            if (req.method === "POST" && action === "newsletter-send") {
+                const { Resend } = require("resend");
+                if (!process.env.RESEND_API_KEY) {
+                    return res.status(500).json({ error: "RESEND_API_KEY is not configured" });
+                }
+
+                const subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 150);
+                const text = String(body.body || "").replace(/\r\n/g, "\n").trim().slice(0, 20000);
+                const audience = ["all", "fan", "band"].includes(body.audience) ? body.audience : "all";
+                const testEmail = String(body.test_email || "").trim().toLowerCase();
+                const isTest = Boolean(body.test);
+
+                if (!subject || !text) {
+                    return res.status(400).json({ error: "Subject and message are required" });
+                }
+
+                const esc = (v) => String(v)
+                    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+                const bodyHtml = text.split(/\n{2,}/).map(par =>
+                    `<p style="line-height:1.65;margin:0 0 16px">` +
+                    esc(par)
+                        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#efb58c">$1</a>')
+                        .replace(/\n/g, "<br>") +
+                    `</p>`
+                ).join("");
+
+                const build = (to, token, role) => {
+                    const unsub = token
+                        ? `https://ossvarium.com/api/approved-relics?action=newsletter&op=unsubscribe&token=${token}`
+                        : "https://ossvarium.com/";
+                    const who = role === "band" ? "a band" : "a fan";
+                    const msg = {
+                        from: "OSSVARIUM Crypt Letter <news@ossvarium.com>",
+                        to,
+                        replyTo: "contact@ossvarium.com",
+                        subject: (isTest ? "[TEST] " : "") + subject,
+                        text: `${text}\n\n—\nYou get the OSSVARIUM Crypt Letter because you joined it as ${who} at ossvarium.com.\nUnsubscribe: ${unsub}`,
+                        html:
+                            `<div style="background:#070404;padding:30px 14px;font-family:Georgia,serif;color:#e5d5d5">` +
+                            `<div style="max-width:600px;margin:0 auto;border:1px solid #5e2a24;border-radius:8px;background:#120808;padding:28px 24px">` +
+                            `<div style="text-align:center;color:#c62828;font-size:13px;letter-spacing:3px;margin-bottom:6px">☠ THE CRYPT LETTER ☠</div>` +
+                            `<h1 style="text-align:center;color:#efb58c;font-size:21px;letter-spacing:1px;margin:0 0 22px">${esc(subject)}</h1>` +
+                            bodyHtml +
+                            `<p style="text-align:center;margin:26px 0 8px"><a href="https://ossvarium.com/" style="background:#792020;color:#fff;text-decoration:none;padding:11px 20px;border-radius:6px;font-weight:bold;letter-spacing:1px">ENTER OSSVARIUM</a></p>` +
+                            `</div>` +
+                            `<p style="max-width:600px;margin:14px auto 0;font-size:11px;color:#8a7570;text-align:center;line-height:1.5">` +
+                            `You get this because you joined the OSSVARIUM Crypt Letter as ${who}.<br>` +
+                            `<a href="${unsub}" style="color:#a58a7f">Unsubscribe</a></p></div>`
+                    };
+                    if (token) {
+                        msg.headers = {
+                            "List-Unsubscribe": `<${unsub}>`,
+                            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+                        };
+                    }
+                    return msg;
+                };
+
+                const resend = new Resend(process.env.RESEND_API_KEY);
+
+                if (isTest) {
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)) {
+                        return res.status(400).json({ error: "Enter a valid test email" });
+                    }
+                    const sent = await resend.emails.send(build(testEmail, null, audience === "band" ? "band" : "fan"));
+                    if (sent?.error) {
+                        return res.status(502).json({ error: sent.error.message || "Test email failed" });
+                    }
+                    return res.status(200).json({ success: true, test: true });
+                }
+
+                const dup = await sql`
+                    SELECT id FROM newsletter_campaigns
+                    WHERE subject = ${subject} AND audience = ${audience}
+                      AND created_at > NOW() - INTERVAL '10 minutes'
+                    LIMIT 1;
+                `;
+                if (dup.length) {
+                    return res.status(409).json({ error: "This letter was just sent. Wait 10 minutes before sending the same subject again." });
+                }
+
+                const recipients = audience === "all"
+                    ? await sql`SELECT email, token, role FROM newsletter_subscribers WHERE status = 'active' ORDER BY id;`
+                    : await sql`SELECT email, token, role FROM newsletter_subscribers WHERE status = 'active' AND role = ${audience} ORDER BY id;`;
+
+                if (!recipients.length) {
+                    return res.status(400).json({ error: "No confirmed subscribers in this audience yet" });
+                }
+
+                const created = await sql`
+                    INSERT INTO newsletter_campaigns (subject, body, audience, recipients)
+                    VALUES (${subject}, ${text}, ${audience}, ${recipients.length})
+                    RETURNING id;
+                `;
+                const campaignId = created[0].id;
+
+                let sentCount = 0;
+                let failedCount = 0;
+                let lastError = null;
+
+                for (let i = 0; i < recipients.length; i += 100) {
+                    const chunk = recipients.slice(i, i + 100).map(r => build(r.email, r.token, r.role));
+                    try {
+                        const result = await resend.batch.send(chunk);
+                        if (result?.error) {
+                            failedCount += chunk.length;
+                            lastError = result.error.message || String(result.error);
+                        } else {
+                            sentCount += chunk.length;
+                        }
+                    } catch (e) {
+                        failedCount += chunk.length;
+                        lastError = e?.message || "Send failed";
+                    }
+                }
+
+                await sql`
+                    UPDATE newsletter_campaigns
+                    SET sent = ${sentCount}, failed = ${failedCount}, error = ${lastError}
+                    WHERE id = ${campaignId};
+                `;
+
+                return res.status(200).json({
+                    success: failedCount === 0,
+                    sent: sentCount,
+                    failed: failedCount,
+                    error: lastError
+                });
+            }
+
+            return res.status(405).json({ error: "Method not allowed" });
+        }
+
         // ===== RELIC TRANSFER TO ARTIST (admin only) =====
         // Changes ONLY the owner fields of an approved relic
         // (contact_email, creator_email, creator_pi_uid, creator_pi_username).

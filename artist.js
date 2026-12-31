@@ -541,6 +541,10 @@ if (artistMerchLink && artistName) {
                 <a class="artist-action" href="#artistLinks" data-jump="artistLinks">✉ CONTACT</a>
             </nav>
 
+            <div data-crypt-letter data-compact data-source="artist" data-role="fan"
+                 data-title="✉ GET NEWS FROM THE CATACOMBS"
+                 data-text="Hear when ${escapeHtml(artist.artist)} and other underground bands add new relics. One email to confirm, unsubscribe any time."></div>
+
             <div class="release-desc">
 
                 ${escapeHtml(artist.bio)}
@@ -909,6 +913,7 @@ ${artist.links?.liveShows ? `
         `;
 
         initArtistActionBar(artist.artist, artist.links?.merch);
+        if (window.OssCryptLetter) window.OssCryptLetter.init();
 
         initRitualVaultLightbox(artistPhotos, artist.artist);
         initRitualVaultCarousel(artistPhotos, artist.artist);
