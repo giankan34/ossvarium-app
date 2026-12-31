@@ -47,6 +47,15 @@ rel="stylesheet">
 
 
 <link rel="stylesheet" href="catacomb-player.css?v=2">
+<style>
+.artist-action-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:18px auto 16px;max-width:640px}
+.artist-action{flex:1 1 calc(50% - 8px);min-width:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:11px 10px;border:1px solid rgba(160,40,40,.55);border-radius:6px;background:rgba(20,6,6,.75);color:#e8cfa8;font-family:'Cinzel',serif;font-size:12px;letter-spacing:1.5px;text-decoration:none;cursor:pointer;line-height:1.2;white-space:nowrap;gap:6px;flex-direction:row}
+.artist-action:hover,.artist-action:focus-visible{border-color:#c9a45a;color:#fff;outline:none}
+.artist-action.listen{flex-basis:100%;padding:14px 12px;font-size:15px;font-weight:700;letter-spacing:2.5px;color:#fff;background:linear-gradient(180deg,#7a1414,#3d0707);border-color:#c9a45a;box-shadow:0 0 18px rgba(170,20,20,.35)}
+.artist-action.listen.is-playing{background:linear-gradient(180deg,#2a0909,#140404);color:#c9a45a}
+@media (min-width:560px){.artist-action{flex:1 1 0}.artist-action.listen{flex:1 1 100%}}
+#artistReleases,#artistVideos,#artistMerchSection,#artistLinks{scroll-margin-top:16px}
+</style>
 </head>
 
 <body>
@@ -96,7 +105,7 @@ href="index.html">
 <script src="artist.js"></script>
 <script src="follow.js?v=1"></script>
 
-<script src="catacomb-player.js?v=4"></script>
+<script src="catacomb-player.js?v=5"></script>
 </body>
 
 </html>

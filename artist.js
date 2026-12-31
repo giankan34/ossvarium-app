@@ -533,6 +533,14 @@ if (artistMerchLink && artistName) {
 
              </div>
 
+            <nav class="artist-action-bar" id="artistActionBar" aria-label="Artist shortcuts">
+                <button type="button" class="artist-action listen" id="artistListenBtn" data-radio-own>▶ LISTEN NOW</button>
+                ${extractYouTubeVideoId(artist.links?.youtube || artist.links?.video) ? `<a class="artist-action" href="#artistVideos" data-jump="artistVideos">🎬 VIDEOS</a>` : ""}
+                <a class="artist-action" href="#artistMerchSection" data-jump="artistMerchSection" id="artistMerchJump" style="display:none;">🛒 MERCH</a>
+                <a class="artist-action" href="#artistReleases" data-jump="artistReleases">📀 HISTORY</a>
+                <a class="artist-action" href="#artistLinks" data-jump="artistLinks">✉ CONTACT</a>
+            </nav>
+
             <div class="release-desc">
 
                 ${escapeHtml(artist.bio)}
@@ -585,7 +593,7 @@ if (artistMerchLink && artistName) {
 </div>
         </div>
 
-       <div class="submission-box">
+       <div class="submission-box" id="artistReleases">
 
     <h2>
 
@@ -673,7 +681,7 @@ ${(() => {
     const videoId = extractYouTubeVideoId(artist.links?.youtube || artist.links?.video);
     if (!videoId) return "";
     return `
-<div class="submission-box ritual-video-box">
+<div class="submission-box ritual-video-box" id="artistVideos">
     <h2>☠ RITUAL TRANSMISSION ☠</h2>
     <div class="ritual-video-wrapper">
                 ${renderRitualVideoFacade(videoId, "Ritual Transmission")}
@@ -770,7 +778,7 @@ ${(() => {
 </div>
 
 
-<div class="submission-box">
+<div class="submission-box" id="artistLinks">
 
     <h2>🔗 OFFICIAL LINKS</h2>
 
@@ -900,6 +908,8 @@ ${artist.links?.liveShows ? `
 
         `;
 
+        initArtistActionBar(artist.artist, artist.links?.merch);
+
         initRitualVaultLightbox(artistPhotos, artist.artist);
         initRitualVaultCarousel(artistPhotos, artist.artist);
         initializeArtistGuestbook(artist.artist);
@@ -938,6 +948,13 @@ if (merchResponse.ok) {
         }
 
         merchSection.style.display = "block";
+        const merchJump = document.getElementById("artistMerchJump");
+        if (merchJump) {
+            merchJump.href = "#artistMerchSection";
+            merchJump.removeAttribute("target");
+            merchJump.setAttribute("data-jump", "artistMerchSection");
+            merchJump.style.display = "";
+        }
     }
 }
 
@@ -954,6 +971,72 @@ if (merchResponse.ok) {
 
     }
 
+}
+
+// Action bar: LISTEN NOW starts the band in the Radio (it is tried automatically on arrival), the rest jump down the page
+function initArtistActionBar(artistName, externalMerch) {
+  const bar = document.getElementById("artistActionBar");
+  const listenBtn = document.getElementById("artistListenBtn");
+  if (!bar || !listenBtn) return;
+  const norm = s => String(s || "").trim().toLowerCase();
+  const key = norm(artistName);
+
+  const merchJump = document.getElementById("artistMerchJump");
+  let safeMerch = "";
+  try {
+    const u = new URL(String(externalMerch || "").trim());
+    if (u.protocol === "https:" || u.protocol === "http:") safeMerch = u.href;
+  } catch (e) {}
+  if (merchJump && safeMerch) {
+    merchJump.href = safeMerch;
+    merchJump.target = "_blank";
+    merchJump.rel = "noopener noreferrer";
+    merchJump.removeAttribute("data-jump");
+    merchJump.style.display = "";
+  }
+
+  bar.addEventListener("click", function (e) {
+    const link = e.target.closest("[data-jump]");
+    if (!link) return;
+    const target = document.getElementById(link.getAttribute("data-jump"));
+    if (!target) return;
+    e.preventDefault();
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  });
+
+  function paint(state) {
+    const onBand = state && norm(state.artist) === key;
+    const playing = !!(state && state.playing && onBand);
+    listenBtn.textContent = playing ? "❚❚ PAUSE" : "▶ LISTEN NOW";
+    listenBtn.classList.toggle("is-playing", playing);
+  }
+  window.addEventListener("ossvarium-radio-state", e => paint(e.detail));
+
+  listenBtn.addEventListener("click", function () {
+    const radio = window.OssvariumRadio;
+    if (!radio || !radio.playArtist) return;
+    const st = radio.getState ? radio.getState() : null;
+    if (st && norm(st.artist) === key && radio.toggle) {
+      radio.toggle();
+    } else {
+      radio.playArtist(artistName, { fadeMs: 800, restart: true });
+    }
+  });
+
+  // Try to start the band right away; if the browser blocks sound, the first tap on the page starts it
+  function start(tries) {
+    const radio = window.OssvariumRadio;
+    if (!radio || !radio.playArtist) {
+      if (tries < 40) setTimeout(() => start(tries + 1), 100);
+      return;
+    }
+    radio.playArtist(artistName, { fadeMs: 1500 }).then(count => {
+      if (!count) listenBtn.style.display = "none";
+      if (radio.getState) paint(radio.getState());
+    }).catch(err => console.warn("Artist radio:", err));
+  }
+  start(0);
 }
 
 loadArtist();

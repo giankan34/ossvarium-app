@@ -22,6 +22,7 @@
     let gatePrep = null;
     let fadeTimer = null;
     let playlistReady = null;
+    let catalogTracks = [];
 
     // Cache for resolved streaming presigned URLs (the server's links expire after 5 minutes)
     const streamUrlCache = new Map();
@@ -470,6 +471,11 @@
             if (playing) dot.classList.add("pulsing");
             else dot.classList.remove("pulsing");
         }
+        try {
+            window.dispatchEvent(new CustomEvent("ossvarium-radio-state", {
+                detail: { playing: !!playing, artist: currentTrack ? currentTrack.artist : "" }
+            }));
+        } catch (e) {}
     }
 
     function initAudio() {
@@ -536,16 +542,25 @@
         }, true);
     }
 
+    // Browsers allow sound only after a tap on the page: start on the first tap anywhere
+    // (the player's own buttons, a video and the page's own play buttons handle their tap themselves)
+    let gestureArmed = false;
     function enableGestureResume() {
-        const onFirstGesture = () => {
-            if (globalAudio && userWantsPlaying && globalAudio.paused) {
-                startPlayback().catch(e => console.warn(e));
-            }
-            document.removeEventListener("click", onFirstGesture);
-            document.removeEventListener("touchstart", onFirstGesture);
+        if (gestureArmed) return;
+        gestureArmed = true;
+        const events = ["pointerup", "touchend", "click", "keydown"];
+        const cleanup = () => {
+            gestureArmed = false;
+            events.forEach(ev => document.removeEventListener(ev, onFirstGesture));
         };
-        document.addEventListener("click", onFirstGesture, { once: true, passive: true });
-        document.addEventListener("touchstart", onFirstGesture, { once: true, passive: true });
+        const onFirstGesture = (e) => {
+            if (!(globalAudio && userWantsPlaying && globalAudio.paused)) { cleanup(); return; }
+            const t = e && e.target && e.target.closest ? e.target : null;
+            if (t && t.closest("#floatingRadioBar, .ritual-video-facade, [data-radio-own], input, textarea, select")) return;
+            cleanup();
+            startPlayback().catch(err => console.warn(err));
+        };
+        events.forEach(ev => document.addEventListener(ev, onFirstGesture, { passive: true }));
     }
 
     // Smart shuffle: random order, but never two tracks of the same artist in a row when avoidable.
@@ -655,6 +670,7 @@
                 });
             }
 
+            catalogTracks = tracks.slice();
             playlist = restoreOrShuffle(tracks);
 
             // Proactively prefetch the first 2 tracks for immediate responsive playback
@@ -841,11 +857,64 @@
         saveState({ isPlaying: false });
     }
 
-    window.OssvariumRadio = { primeForGate, startAfterGate, pause };
+    // Artist pages: put the band's tracks first in the Radio queue and start them (the Radio continues after them)
+    const normName = s => String(s || "").trim().toLowerCase();
+    async function playArtist(name, opts = {}) {
+        try { await initDone; } catch (e) {}
+        await loadPlaylistOnce();
+        const key = normName(name);
+        const mine = catalogTracks.filter(t => normName(t.artist) === key);
+        if (!key || mine.length === 0) return 0;
+        const mineKeys = new Set(mine.map(trackKey));
+        const rest = playlist.filter(t => !mineKeys.has(trackKey(t)));
 
+        // Already on this band (e.g. back on the same page): keep the song, just queue the band next
+        const curIdx = currentTrack && normName(currentTrack.artist) === key
+            ? mine.findIndex(t => trackKey(t) === trackKey(currentTrack)) : -1;
+        if (curIdx >= 0 && (isPlaying || (userWantsPlaying && !opts.restart))) {
+            playlist = [...mine.slice(curIdx), ...mine.slice(0, curIdx), ...rest];
+            currentIndex = 0;
+            saveOrder();
+            if (!isPlaying) await startPlayback();
+            return mine.length;
+        }
+
+        playlist = [...mine, ...rest];
+        saveOrder();
+        if (priming) endPriming();
+        stopFade();
+        if (globalAudio && !globalAudio.paused) { try { globalAudio.pause(); } catch (e) {} }
+        await loadTrack(0, false);
+        if (!globalAudio || !globalAudio.src) return mine.length;
+        userWantsPlaying = true;
+        const fadeMs = Number(opts.fadeMs) || 0;
+        try { globalAudio.volume = fadeMs > 0 ? 0 : 1; } catch (e) {}
+        try {
+            await globalAudio.play();
+            isPlaying = true;
+            updatePlayBtnUI(true);
+            if (fadeMs > 0) fadeIn(fadeMs); else stopFade();
+        } catch (e) {
+            stopFade();
+            updatePlayBtnUI(false);
+            const playBtn = document.getElementById("floatingPlayBtn");
+            if (playBtn) playBtn.classList.add("needs-gesture");
+            enableGestureResume();
+        }
+        saveState({ track: currentTrack, currentIndex: currentIndex });
+        return mine.length;
+    }
+
+    function getState() {
+        return { playing: isPlaying, artist: currentTrack ? currentTrack.artist : "" };
+    }
+
+    window.OssvariumRadio = { primeForGate, startAfterGate, pause, playArtist, toggle: togglePlay, getState };
+
+    let initDone;
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", init);
+        initDone = new Promise(res => document.addEventListener("DOMContentLoaded", () => init().then(res, res)));
     } else {
-        init();
+        initDone = init();
     }
 })();
