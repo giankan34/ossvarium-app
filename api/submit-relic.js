@@ -170,7 +170,7 @@ module.exports = async function handler(req, res) {
                     await resend.emails.send({
                         from: "OSSVARIUM <verification@ossvarium.com>",
                         to: "contact@ossvarium.com",
-                        reply_to: email,
+                        replyTo: email,
                         subject: `📻 Radio Host Pitch: ${hostName} - \"${showTitle}\"`,
                         text: `NEW OSSVARIUM RADIO HOST APPLICATION\n\n` +
                               `Host/DJ: ${hostName}\n` +
@@ -2183,7 +2183,7 @@ if (verifiedCreatorPiUid) {
                     await resend.emails.send({
                         from: "OSSVARIUM <verification@ossvarium.com>",
                         to: artistEmail,
-                        reply_to: "contact@ossvarium.com",
+                        replyTo: "contact@ossvarium.com",
                         subject: `OSSVARIUM: We received "${release}"`,
                         text:
                             `Hail ${artist},\n\n` +
@@ -2199,7 +2199,7 @@ if (verifiedCreatorPiUid) {
                 await resend.emails.send({
                     from: "OSSVARIUM <verification@ossvarium.com>",
                     to: "contact@ossvarium.com",
-                    reply_to: artistEmail || undefined,
+                    replyTo: artistEmail || undefined,
                     subject: `New submission: ${artist} - "${release}"`,
                     text:
                         `NEW OSSVARIUM SUBMISSION\n\n` +
