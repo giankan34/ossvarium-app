@@ -2190,6 +2190,7 @@ if (verifiedCreatorPiUid) {
                             `Your release "${release}" has been received by OSSVARIUM and is now awaiting review.\n\n` +
                             `You will receive another email as soon as it is approved and live in the Hall of Relics.\n` +
                             `You can add or edit tracks later from My Relics.\n\n` +
+                            `Join the OSSVARIUM community on Discord:\nhttps://discord.gg/mXkXRcpaz\n\n` +
                             `Questions? Just reply to this email.\n\n` +
                             `- OSSVARIUM\nhttps://ossvarium.com`
                     });
