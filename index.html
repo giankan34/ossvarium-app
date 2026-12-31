@@ -289,6 +289,60 @@ g.querySelector('.g-silent').addEventListener('click',function(){enter(false)});
 <a href="catalog.html" class="br">⚔ BANDS &amp; RELICS</a><a href="radio.html#podcasts">🎙 PODCASTS</a><a href="radio.html">📻 RADIO 24/7</a><a href="for-artists.html">☠ FOR ARTISTS</a><a href="ossvarium-codex.html" class="cat">✦ ENTER THE CATACOMB</a>
 </nav>
 
+<!-- MOTTO STRIP + HOW PI WORKS explainer (video plays in a window; pauses the Radio) -->
+<style>
+.oss-motto{text-align:center;margin:0 0 16px;padding:14px 12px 15px;border:1px solid #5a2222;border-radius:12px;background:radial-gradient(circle at top,rgba(150,30,25,.22),transparent 70%),linear-gradient(180deg,rgba(22,7,7,.95),rgba(10,4,4,.98))}
+.oss-motto-t{font-family:'Cinzel',serif;font-weight:700;font-size:clamp(14px,3.6vw,19px);letter-spacing:2px;color:#ffd6cc;line-height:1.35;text-shadow:0 0 10px rgba(255,70,50,.3)}
+.oss-motto-t span{display:block}
+.oss-motto-s{font-family:'Cinzel',serif;font-weight:700;font-size:11.5px;letter-spacing:1.6px;color:#ffd08a;margin-top:7px}
+.oss-motto-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:11px}
+.oss-motto-b a,.oss-motto-b button{font-family:'Cinzel',serif;font-weight:700;font-size:11.5px;letter-spacing:1.4px;color:#fff;text-decoration:none;padding:9px 14px;border:1px solid #ff4a3a;border-radius:16px;background:rgba(120,14,10,.6);cursor:pointer;line-height:1.2}
+.oss-motto-b a:hover{border-color:#ff7a5a}
+.oss-motto-b button{border-color:#a3753b;color:#ffd08a;background:rgba(40,22,4,.9)}
+.oss-motto-b button:hover{border-color:#e0a050;color:#fff}
+.oss-piv{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.88)}
+.oss-piv[hidden]{display:none}
+.oss-piv-box{position:relative;width:100%;max-width:min(960px,calc((100vh - 130px) * 16 / 9))}
+.oss-piv video{display:block;width:100%;aspect-ratio:16/9;background:#000;border:1px solid #6b2a2a;border-radius:10px;box-shadow:0 0 30px rgba(255,50,30,.25)}
+.oss-piv-x{position:absolute;top:-44px;right:0;font-family:'Cinzel',serif;font-weight:700;font-size:12px;letter-spacing:1.4px;color:#ffd2b0;background:rgba(60,10,4,.92);border:1px solid #ff6a22;border-radius:16px;padding:8px 13px;cursor:pointer}
+.oss-piv-n{font-family:'Cinzel',serif;font-size:11px;letter-spacing:1.2px;color:#c99090;text-align:center;margin-top:10px}
+.oss-piv-n a{color:#ffd08a}
+</style>
+<div class="oss-motto">
+  <div class="oss-motto-t"><span>THE ARTIST MAY DIE,</span><span>BUT THE MUSIC LIVES ON</span></div>
+  <div class="oss-motto-s">⛧ ARTISTS KEEP 90% · PAID IN PI ⛧</div>
+  <div class="oss-motto-b">
+    <a href="for-artists.html">☠ SELL YOUR RELICS →</a>
+    <button type="button" id="ossPiVidBtn">▶ HOW PI WORKS</button>
+  </div>
+</div>
+<div class="oss-piv" id="ossPiVid" hidden role="dialog" aria-modal="true" aria-label="How Pi works for artists">
+  <div class="oss-piv-box">
+    <button type="button" class="oss-piv-x" id="ossPiVidX">✕ CLOSE</button>
+    <video id="ossPiVidEl" controls playsinline preload="none" poster="images/pi-explainer/ossvarium-pi-explainer-poster.jpg">
+      <source src="images/pi-explainer/ossvarium-pi-explainer.mp4" type="video/mp4">
+    </video>
+    <div class="oss-piv-n">Questions? <a href="mailto:contact@ossvarium.com">contact@ossvarium.com</a></div>
+  </div>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById("ossPiVidBtn"),ov=document.getElementById("ossPiVid"),v=document.getElementById("ossPiVidEl"),x=document.getElementById("ossPiVidX"),last=null,since=0;
+  if(!btn||!ov||!v)return;
+  function stopRadio(){try{if(window.OssvariumRadio)window.OssvariumRadio.pause();}catch(e){}
+    try{document.querySelectorAll("audio").forEach(function(a){if(!a.paused)a.pause();});}catch(e){}}
+  function open(){last=document.activeElement;ov.hidden=false;document.body.style.overflow="hidden";stopRadio();since=Date.now();
+    try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}try{x.focus({preventScroll:true});}catch(e){}}
+  function close(){try{v.pause();}catch(e){}ov.hidden=true;document.body.style.overflow="";try{last&&last.focus({preventScroll:true});}catch(e){}}
+  btn.addEventListener("click",open);x.addEventListener("click",close);
+  ov.addEventListener("click",function(e){if(e.target===ov)close();});
+  document.addEventListener("keydown",function(e){if(!ov.hidden&&e.key==="Escape")close();});
+  v.addEventListener("play",function(){since=Date.now();stopRadio();});
+  // If the visitor turns the Radio back on, the video steps aside
+  window.addEventListener("ossvarium-radio-state",function(e){if(e.detail&&e.detail.playing&&!v.paused&&Date.now()-since>1500)v.pause();});
+})();
+</script>
+
 <div class="submission-box" style="border-color: #8a2b2b; background: radial-gradient(circle at top, rgba(138, 43, 43, 0.22), transparent 60%), linear-gradient(180deg, rgba(25, 10, 10, 0.95), rgba(12, 5, 5, 0.98)); margin-bottom: 16px;">
     <!-- ON AIR Studio Indicator -->
     <div style="display:inline-flex; align-items:center; gap:8px; padding:4px 14px; border:1px solid rgba(255,50,50,0.5); border-radius:12px; background:rgba(30,5,5,0.7); margin-bottom:10px; box-shadow:0 0 10px rgba(255,0,0,0.2);">
